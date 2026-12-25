@@ -74,7 +74,7 @@ public abstract class TableHud extends TextHud {
 
         @Override
         public boolean shouldShow() {
-            return ChuStatsuConfig.enabled && ChuStatsuConfig.hudEnabled;
+            return ChuStatsuConfig.enabled && HudConfig.hudEnabled;
         }
     }
 
@@ -91,7 +91,7 @@ public abstract class TableHud extends TextHud {
 
         @Override
         public boolean shouldShow() {
-            return ChuStatsuConfig.enabled && ChuStatsuConfig.tabEnabled;
+            return ChuStatsuConfig.enabled && TabConfig.tabEnabled;
         }
     }
 }

@@ -37,9 +37,9 @@ final class TablePreview {
         List<Row> rows = new ArrayList<>();
         for (Sample sample : SAMPLES) rows.add(new Row(sample.name, sample.stats, sample.ping, head));
         return renderer.measure(mc, style, rows,
-            tab ? ChuStatsuConfig.tabMaxPlayers : ChuStatsuConfig.hudMaxPlayers,
-            ColumnLayout.visible(tab ? ChuStatsuConfig.tabColumns : ChuStatsuConfig.hudColumns, tab, true, true),
-            tab ? ChuStatsuConfig.tabShowHeader : ChuStatsuConfig.hudShowHeader);
+            tab ? TabConfig.tabMaxPlayers : HudConfig.hudMaxPlayers,
+            ColumnLayout.visible(tab ? TabConfig.tabColumns : HudConfig.hudColumns, tab, true, true),
+            tab ? TabConfig.tabShowHeader : HudConfig.hudShowHeader);
     }
 
     private static Sample ready(String color, String name, String rank, int ping, int level, int wins, int losses,

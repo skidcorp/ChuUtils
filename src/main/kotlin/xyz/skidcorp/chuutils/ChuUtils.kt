@@ -18,6 +18,8 @@ class ChuUtils : ModInitializer {
         val group = PageGroup.create("chuutils:main", PageText.literal("chuutils"), 150)
         OneConfigPages.register(ConfigPage("chubws", "chubws (ChuUtils)", "combat", 0, group))
         OneConfigPages.register(ConfigPage("chustatsu", "ChuStatsu (ChuUtils)", "hud", 1, group))
+        OneConfigPages.register(ConfigPage("chustatsu-tab", "ChuStatsu TAB (ChuUtils)", "hud", 2, group))
+        OneConfigPages.register(ConfigPage("chustatsu-hud", "ChuStatsu HUD (ChuUtils)", "hud", 3, group))
     }
 
     private class ConfigPage(val slug: String, title: String, icon: String, override val order: Int, group: PageGroup) :

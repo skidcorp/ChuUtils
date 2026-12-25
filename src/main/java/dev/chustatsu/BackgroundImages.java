@@ -40,29 +40,29 @@ final class BackgroundImages {
 
     static void requestNewCatbox(boolean tab) {
         if (tab) {
-            ChuStatsuConfig.tabCatboxImage = true;
-            ChuStatsuConfig.tabRandomBackground = false;
-            ChuStatsuConfig.tabImageEnabled = true;
+            TabConfig.tabCatboxImage = true;
+            TabConfig.tabRandomBackground = false;
+            TabConfig.tabImageEnabled = true;
             TAB.invalidate();
         } else {
-            ChuStatsuConfig.hudCatboxImage = true;
-            ChuStatsuConfig.hudRandomBackground = false;
-            ChuStatsuConfig.hudImageEnabled = true;
+            HudConfig.hudCatboxImage = true;
+            HudConfig.hudRandomBackground = false;
+            HudConfig.hudImageEnabled = true;
             HUD.invalidate();
         }
         ChuStatsu.saveConfig();
     }
 
     static void draw(boolean tab, int x, int y, int tableWidth, int tableHeight) {
-        boolean enabled = tab ? ChuStatsuConfig.tabImageEnabled : ChuStatsuConfig.hudImageEnabled;
-        boolean catbox = tab ? ChuStatsuConfig.tabCatboxImage : ChuStatsuConfig.hudCatboxImage;
-        boolean random = tab ? ChuStatsuConfig.tabRandomBackground : ChuStatsuConfig.hudRandomBackground;
+        boolean enabled = tab ? TabConfig.tabImageEnabled : HudConfig.hudImageEnabled;
+        boolean catbox = tab ? TabConfig.tabCatboxImage : HudConfig.hudCatboxImage;
+        boolean random = tab ? TabConfig.tabRandomBackground : HudConfig.hudRandomBackground;
         if (!enabled && !catbox && !random) return;
         Slot slot = tab ? TAB : HUD;
-        String filename = tab ? ChuStatsuConfig.tabImageFile : ChuStatsuConfig.hudImageFile;
-        int opacity = tab ? ChuStatsuConfig.tabImageOpacity : ChuStatsuConfig.hudImageOpacity;
-        int size = tab ? ChuStatsuConfig.tabImageSize : ChuStatsuConfig.hudImageSize;
-        int position = tab ? ChuStatsuConfig.tabImagePosition : ChuStatsuConfig.hudImagePosition;
+        String filename = tab ? TabConfig.tabImageFile : HudConfig.hudImageFile;
+        int opacity = tab ? TabConfig.tabImageOpacity : HudConfig.hudImageOpacity;
+        int size = tab ? TabConfig.tabImageSize : HudConfig.hudImageSize;
+        int position = tab ? TabConfig.tabImagePosition : HudConfig.hudImagePosition;
         slot.draw(filename, random, catbox && !random, x, y, tableWidth, tableHeight,
             opacity, size, position);
     }

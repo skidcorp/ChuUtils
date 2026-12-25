@@ -39,6 +39,7 @@ public final class StatsController {
     private final TeamTracker teams = new TeamTracker();
     private final TableRenderer hudTable = new TableRenderer(false, this::displayName, this::secondaryName);
     private final TableRenderer tabTable = new TableRenderer(true, this::displayName, this::secondaryName);
+    private final TabLock tabLock = new TabLock();
     private final TablePreview hudPreview = new TablePreview(false);
     private final TablePreview tabPreview = new TablePreview(true);
     /** Sampled every tick, because scanning the scoreboard for each nametag and frame is expensive. */
@@ -61,6 +62,7 @@ public final class StatsController {
         if (ChuStatsuConfig.migrateNameColumns()) ChuStatsu.saveConfig();
         Minecraft mc = Minecraft.getMinecraft();
         sidebar = PikaContext.sidebarState(mc);
+        updateTabLock(mc);
         if (++ticks % 20 != 0) return;
         requestApiKey(mc);
         hintApiKey(mc);
@@ -91,10 +93,30 @@ public final class StatsController {
             next.add(new Row(name, view, info == null ? -1 : info.getResponseTime(), null));
             nextViews.putIfAbsent(name.toLowerCase(Locale.ROOT), view);
         }
-        if (sidebar.waiting() && ChuStatsuConfig.sortHud) next.sort(waitingOrder(ChuStatsuConfig.hudSortStat));
+        if (sidebar.waiting() && HudConfig.sortHud) next.sort(waitingOrder(HudConfig.hudSortStat));
         rows = List.copyOf(next);
         views = nextViews;
         revealed = nextRevealed;
+    }
+
+    private void updateTabLock(Minecraft mc) {
+        // Count presses, not the held state: a quick tap can start and end within one tick.
+        int presses = 0;
+        while (mc.gameSettings.keyBindPlayerList.isPressed()) presses++;
+        if (mc.theWorld == null || !TabConfig.tabLock || !ChuStatsuConfig.enabled || !TabConfig.tabEnabled) {
+            tabLock.reset();
+            return;
+        }
+        // Another TAB list is showing, so its key presses are not meant for this table.
+        if (!allowed(mc) || !tabVisible()) return;
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < presses; i++) tabLock.press(now, TabConfig.tabLockWindowMs);
+    }
+
+    /** Whether the player wants the table open, by holding TAB or with the lock. */
+    private boolean tabOpen(Minecraft mc) {
+        return mc.gameSettings.keyBindPlayerList.isKeyDown()
+            || tabLock.locked() && TabConfig.tabEnabled && tabVisible();
     }
 
     private void requestApiKey(Minecraft mc) {
@@ -175,7 +197,7 @@ public final class StatsController {
 
     public void renderHud() {
         Minecraft mc = Minecraft.getMinecraft();
-        if (!ChuStatsuConfig.enabled || !ChuStatsuConfig.hudEnabled) {
+        if (!ChuStatsuConfig.enabled || !HudConfig.hudEnabled) {
             hudTable.hide();
             return;
         }
@@ -189,14 +211,14 @@ public final class StatsController {
             hudTable.clearRows();
             return;
         }
-        boolean show = visible(ChuStatsuConfig.hudAlwaysShow, ChuStatsuConfig.hudShowWaiting,
-            ChuStatsuConfig.hudShowInGame)
-            && !(ChuStatsuConfig.hideHudWhileTab && mc.gameSettings.keyBindPlayerList.isKeyDown());
+        boolean show = visible(HudConfig.hudAlwaysShow, HudConfig.hudShowWaiting,
+            HudConfig.hudShowInGame)
+            && !(HudConfig.hideHudWhileTab && tabOpen(mc));
         TableStyle style = TableStyle.hud();
         float progress = hudTable.progress(style, show);
         if (progress <= 0f) return;
-        Frame frame = hudTable.measure(mc, style, rows, ChuStatsuConfig.hudMaxPlayers,
-            visibleColumns(mc, false), ChuStatsuConfig.hudShowHeader && apiAllowed(mc));
+        Frame frame = hudTable.measure(mc, style, rows, HudConfig.hudMaxPlayers,
+            visibleColumns(mc, false), HudConfig.hudShowHeader && apiAllowed(mc));
         drawHud(mc, hudTable, style, frame, show, progress);
     }
 
@@ -216,7 +238,7 @@ public final class StatsController {
 
     public void renderTab() {
         Minecraft mc = Minecraft.getMinecraft();
-        if (!ChuStatsuConfig.enabled || !ChuStatsuConfig.tabEnabled || mc.getNetHandler() == null) {
+        if (!ChuStatsuConfig.enabled || !TabConfig.tabEnabled || mc.getNetHandler() == null) {
             tabTable.hide();
             return;
         }
@@ -225,13 +247,13 @@ public final class StatsController {
             drawTab(mc, tabPreview.renderer(), style, tabPreview.measure(mc, style), true, 1f, null);
             return;
         }
-        boolean pressed = mc.gameSettings != null && mc.gameSettings.keyBindPlayerList.isKeyDown();
-        if (mc.gameSettings != null && !pressed && tabTable.isHidden()) return;
+        boolean open = mc.gameSettings != null && tabOpen(mc);
+        if (mc.gameSettings != null && !open && tabTable.isHidden()) return;
         if (!allowed(mc)) {
             tabTable.hide();
             return;
         }
-        boolean show = pressed && tabVisible();
+        boolean show = open && tabVisible();
         TableStyle style = TableStyle.tab();
         float progress = tabTable.progress(style, show);
         if (progress <= 0f) return;
@@ -242,11 +264,11 @@ public final class StatsController {
             tabTable.clearRows();
             return;
         }
-        int limit = Math.min(ChuStatsuConfig.tabMaxPlayers, players.size());
+        int limit = Math.min(TabConfig.tabMaxPlayers, players.size());
         Frame frame = tabTable.measure(mc, style, players.subList(0, limit), limit,
-            visibleColumns(mc, true), ChuStatsuConfig.tabShowHeader && apiAllowed(mc));
+            visibleColumns(mc, true), TabConfig.tabShowHeader && apiAllowed(mc));
         drawTab(mc, tabTable, style, frame, show, progress,
-            ChuStatsuConfig.tabMatchOverview && sidebar.inGame() ? matchOverview : null);
+            TabConfig.tabMatchOverview && sidebar.inGame() ? matchOverview : null);
     }
 
     private void drawTab(Minecraft mc, TableRenderer table, TableStyle style, Frame frame,
@@ -278,13 +300,13 @@ public final class StatsController {
             players.add(new Row(name, viewFor(name), info.getResponseTime(), info));
         }
         teams.sort(mc, players, Row::name, sidebar.inGame() && ChuStatsuConfig.sortMatchTeams);
-        if (sidebar.waiting() && ChuStatsuConfig.sortTab) players.sort(waitingOrder(ChuStatsuConfig.tabSortStat));
+        if (sidebar.waiting() && TabConfig.sortTab) players.sort(waitingOrder(TabConfig.tabSortStat));
         return players;
     }
 
     public boolean shouldSuppressVanillaTab() {
         // Own the vanilla overlay throughout this context, including another mod's hide animation.
-        return ChuStatsuConfig.enabled && ChuStatsuConfig.tabEnabled && allowed(Minecraft.getMinecraft())
+        return ChuStatsuConfig.enabled && TabConfig.tabEnabled && allowed(Minecraft.getMinecraft())
             && (!tabTable.isHidden() || tabVisible());
     }
 
@@ -346,7 +368,7 @@ public final class StatsController {
 
     public String decorateTabName(String name, String original) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (!ChuStatsuConfig.enabled || !ChuStatsuConfig.tabEnabled || !allowed(mc) || !tabVisible()) return original;
+        if (!ChuStatsuConfig.enabled || !TabConfig.tabEnabled || !allowed(mc) || !tabVisible()) return original;
         StatsView view = viewFor(name);
         String real = denickedName(name);
         String decorated = real == null ? original : original + " §8→ " + real;
@@ -527,7 +549,7 @@ public final class StatsController {
     }
 
     private List<String> visibleColumns(Minecraft mc, boolean tab) {
-        return ColumnLayout.visible(tab ? ChuStatsuConfig.tabColumns : ChuStatsuConfig.hudColumns,
+        return ColumnLayout.visible(tab ? TabConfig.tabColumns : HudConfig.hudColumns,
             tab, apiAllowed(mc), sidebar.inGame());
     }
 
@@ -542,7 +564,7 @@ public final class StatsController {
     }
 
     private boolean tabVisible() {
-        return visible(ChuStatsuConfig.tabAlwaysShow, ChuStatsuConfig.tabShowWaiting, ChuStatsuConfig.tabShowInGame);
+        return visible(TabConfig.tabAlwaysShow, TabConfig.tabShowWaiting, TabConfig.tabShowInGame);
     }
 
     private boolean visible(boolean always, boolean waiting, boolean inGame) {

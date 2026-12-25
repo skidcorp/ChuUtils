@@ -20,11 +20,12 @@ Download `chuutils-<version>-1.8.9_ornithe.jar` from this repository's Releases 
 
 ## Configuration
 
-Each part has its own menu, listed under **chuutils** in the OneConfig sidebar. `/chubws` and `/chustatsu` open them directly; Mod Menu opens chubws. The HUDs are added, moved and configured through **Edit HUD** in the top left corner of the OneConfig screen.
+The menus are listed under **chuutils** in the OneConfig sidebar: chubws, ChuStatsu, ChuStatsu TAB and ChuStatsu HUD. Settings that TAB and the HUD share are in ChuStatsu. `/chubws` and `/chustatsu` open them directly; Mod Menu opens chubws. The HUDs are added, moved and configured through **Edit HUD** in the top left corner of the OneConfig screen.
 
 ## ChuStatsu
 
 - Statistics tables in TAB and a movable HUD, with configurable columns, sorting, fonts, backgrounds and animations, plus one statistic on nametags.
+- Double-tap TAB to lock the TAB table open, and double-tap again to close it. Turn this off or change the speed in ChuStatsu TAB.
 - `/stats <player>` looks up a player.
 - Statistics need a PikaNetwork API key. It is fetched automatically by default; otherwise run `/apikey`, then `/setapikey <key>`.
 - Custom images go in `config/chustatsu/backgrounds/` and fonts in `config/chustatsu/fonts/`.

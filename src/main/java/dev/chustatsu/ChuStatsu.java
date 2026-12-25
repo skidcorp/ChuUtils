@@ -12,11 +12,15 @@ import org.polyfrost.oneconfig.api.hud.v1.HudManager;
 public final class ChuStatsu implements ModInitializer {
     public static final Logger LOGGER = LogManager.getLogger("ChuStatsu");
     private static ChuStatsuConfig config;
+    private static TabConfig tabConfig;
+    private static HudConfig hudConfig;
     private static StatsController controller;
 
     @Override
     public void init() {
         config = new ChuStatsuConfig();
+        tabConfig = new TabConfig();
+        hudConfig = new HudConfig();
         HudManager.register(new TableHud.HudTable(), "chustatsu");
         HudManager.register(new TableHud.TabTable(), "chustatsu");
         controller = new StatsController();
@@ -31,7 +35,10 @@ public final class ChuStatsu implements ModInitializer {
     }
 
     public static void saveConfig() {
-        if (config != null) config.save();
+        if (config == null) return;
+        config.save();
+        tabConfig.save();
+        hudConfig.save();
     }
 
     public static void openConfig() {

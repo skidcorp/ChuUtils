@@ -13,7 +13,7 @@ final class ClientBadge {
     private ClientBadge() {}
 
     static boolean visible(NetworkPlayerInfo info) {
-        if (info == null || !ChuStatsuConfig.tabClientIndicator) return false;
+        if (info == null || !TabConfig.tabClientIndicator) return false;
         resolve();
         if (shouldShow == null) return false;
         try { return Boolean.TRUE.equals(shouldShow.invoke(null, info)); }
