@@ -72,7 +72,7 @@ class BedStatusHud
         val (text, color) = when {
             status.eliminated -> "Out" to GRAY
             status.bedAlive == true -> "✔" to BedwarsTextHud.COLOR_GOOD
-            status.bedAlive == false -> "✘" + (status.playersLeft?.let { " $it" } ?: "") to BedwarsTextHud.COLOR_BAD
+            status.bedAlive == false -> "✘" + (status.playersLeft?.let { " ($it)" } ?: "") to BedwarsTextHud.COLOR_BAD
             else -> "?" to GRAY
         }
         return Line(team.displayName + if (own) " (You)" else "", argbOf(team.code), text, color)

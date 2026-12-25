@@ -20,7 +20,7 @@ Download `chuutils-<version>-1.8.9_ornithe.jar` from this repository's Releases 
 
 ## Configuration
 
-The menus are listed under **chuutils** in the OneConfig sidebar: chubws, ChuStatsu, ChuStatsu TAB and ChuStatsu HUD. Settings that TAB and the HUD share are in ChuStatsu. `/chubws` and `/chustatsu` open them directly; Mod Menu opens chubws. The HUDs are added, moved and configured through **Edit HUD** in the top left corner of the OneConfig screen.
+The menus are in the OneConfig mod list, each marked (ChuUtils): chubws, ChuStatsu, ChuStatsu TAB and ChuStatsu HUD. Settings that TAB and the HUD share are in ChuStatsu. `/chubws` and `/chustatsu` open them directly; Mod Menu opens chubws. The HUDs are added, moved and configured through **Edit HUD** in the top left corner of the OneConfig screen.
 
 ## ChuStatsu
 
@@ -48,7 +48,7 @@ The menus are listed under **chuutils** in the OneConfig sidebar: chubws, ChuSta
 | Mining Fatigue notification | Notifies you when you get Mining Fatigue | Potion Effects |
 | Height overlay | Darkens blocks at the build limit | Restylers |
 | Colored beds | Beds in their team's color | Restylers |
-| Bed status HUD | Every team, and whether its bed still stands (✔), is gone (✘) or the team is out | HUD |
+| Bed status HUD | Every team, and whether its bed still stands (✔), is gone (✘, with the players left in brackets) or the team is out | HUD |
 | Hardcore hearts | Hardcore hearts once your bed is gone | Restylers |
 | Hide armor | Hides leather armor | Restylers |
 

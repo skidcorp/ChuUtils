@@ -18,6 +18,9 @@ import xyz.skidcorp.chubws.utils.Debug
 object PikaGameDetector {
     private const val POLL_INTERVAL_TICKS = 5
 
+    /** The tab list also has decorative entries. */
+    private val PLAYER_NAME = Regex("\\w{3,16}")
+
     private val listeners = ArrayList<(PikaMessage) -> Unit>()
 
     private var world: WorldClient? = null
@@ -114,16 +117,27 @@ object PikaGameDetector {
 
         if (phase != MatchPhase.PLAYING) return
         mc.netHandler?.getPlayerInfo(mc.thePlayer.uniqueID)?.let(::teamOf)?.let { PikaGameState.ownTeam = it }
+        val alivePlayers = tabPlayers(mc)
         PikaGameState.teams = teams.associateWith { team ->
             val line = sidebar.teams[team]
             val alive = if (team in destroyedBeds || team in eliminated) false else line?.bedAlive ?: if (sawStart) true else null
-            TeamStatus(alive, if (team in eliminated) 0 else line?.playersLeft)
+            // Without a bed nobody respawns, so whoever is still in the tab list is alive. An empty team there
+            // may just be loading; only the server's own message or number says that a team is out.
+            val left = line?.playersLeft ?: if (alive == false) alivePlayers[team] else null
+            TeamStatus(alive, if (team in eliminated) 0 else left)
         }
     }
 
     /** Only by scoreboard team: a name's color can also be a rank, which would add a team that isn't playing. */
     private fun tabTeams(mc: Minecraft): List<TeamColor> =
         mc.netHandler?.playerInfoMap.orEmpty().mapNotNull { PikaParser.teamOf(it.playerTeam?.registeredName, "", "") }
+
+    /** Players per team in the tab list, without spectators. Teams with nobody are missing. */
+    private fun tabPlayers(mc: Minecraft): Map<TeamColor, Int> =
+        mc.netHandler?.playerInfoMap.orEmpty()
+            .filter { it.gameType != WorldSettings.GameType.SPECTATOR && PLAYER_NAME.matches(it.gameProfile.name.orEmpty()) }
+            .mapNotNull { PikaParser.teamOf(it.playerTeam?.registeredName, "", "") }
+            .groupingBy { it }.eachCount()
 
     private fun startMatch(sawStart: Boolean) {
         if (PikaGameState.phase == MatchPhase.PLAYING) return

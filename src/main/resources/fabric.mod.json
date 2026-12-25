@@ -15,8 +15,7 @@
   "entrypoints": {
     "init": [
       "xyz.skidcorp.chubws.Chubws",
-      "dev.chustatsu.ChuStatsu",
-      "${base_group}.ChuUtils"
+      "dev.chustatsu.ChuStatsu"
     ],
     "modmenu": [
       "xyz.skidcorp.chubws.config.ModMenuIntegration"
