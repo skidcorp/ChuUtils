@@ -16,8 +16,8 @@ class ChuUtils : ModInitializer {
     override fun init() {
         // Between OneConfig's own Mods & Options (100) and Personalization (200) sections.
         val group = PageGroup.create("chuutils:main", PageText.literal("chuutils"), 150)
-        OneConfigPages.register(ConfigPage("chubws", "chubws", "combat", 0, group))
-        OneConfigPages.register(ConfigPage("chustatsu", "ChuStatsu", "hud", 1, group))
+        OneConfigPages.register(ConfigPage("chubws", "chubws (ChuUtils)", "combat", 0, group))
+        OneConfigPages.register(ConfigPage("chustatsu", "ChuStatsu (ChuUtils)", "hud", 1, group))
     }
 
     private class ConfigPage(val slug: String, title: String, icon: String, override val order: Int, group: PageGroup) :

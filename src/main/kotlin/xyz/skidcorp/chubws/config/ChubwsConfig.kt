@@ -9,7 +9,7 @@ import xyz.skidcorp.chubws.utils.NotifySounds
 object ChubwsConfig : Config(
     "${Constants.MOD_ID}.json",
     Constants.MOD_ICON,
-    Constants.MOD_NAME,
+    "${Constants.MOD_NAME} (ChuUtils)",
     Category.QOL
 ) {
     val DEPENDENCIES: List<Pair<String, List<String>>> = listOf(

@@ -405,7 +405,7 @@ public final class ChuStatsuConfig extends Config {
     }
 
     public ChuStatsuConfig() {
-        super("chustatsu.json", "/assets/chustatsu/icon.png", "ChuStatsu", Category.HUD);
+        super("chustatsu.json", "/assets/chustatsu/icon.png", "ChuStatsu (ChuUtils)", Category.HUD);
     }
 
     static boolean migrateNameColumns() {
