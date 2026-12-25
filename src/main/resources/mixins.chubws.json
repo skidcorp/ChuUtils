@@ -1,0 +1,8 @@
+{
+  "plugin": "xyz.skidcorp.chubws.plugins.MixinPlugin",
+  "package": "xyz.skidcorp.chubws.mixins",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "overwrites": {
+    "requireAnnotations": false
+  }
+}

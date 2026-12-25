@@ -1,0 +1,24 @@
+package dev.chustatsu;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
+public final class RankLabelTest {
+    @Test
+    public void unknownBoldServerRankIsShownBesideTheName() {
+        assertEquals("§7§6MYTHIC+", RankLabel.besideName("§6§l[MYTHIC+] §7liywy", "liywy"));
+    }
+
+    @Test
+    public void apiRankDoesNotOverrideAnUnlabeledTabName() {
+        assertEquals("", RankLabel.besideName("§7movi6287", "movi6287"));
+    }
+
+    @Test
+    public void scoreboardTeamPrefixCanSupplyAnUndocumentedRank() {
+        String formatted = "§d§l[BUILDER] §fSomeone";
+        assertTrue(RankLabel.hasBoldPrefix(formatted, "Someone"));
+        assertEquals("§7§dBUILDER", RankLabel.besideName(formatted, "Someone"));
+    }
+}
