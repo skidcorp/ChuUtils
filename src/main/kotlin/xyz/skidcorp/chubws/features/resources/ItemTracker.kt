@@ -10,16 +10,21 @@ import net.minecraft.item.ItemStack
 import net.minecraft.util.MovingObjectPosition
 import net.ornithemc.osl.lifecycle.api.client.MinecraftClientEvents
 import xyz.skidcorp.chubws.config.ChubwsConfig
+import xyz.skidcorp.chubws.detector.PikaGameDetector
+import xyz.skidcorp.chubws.detector.PikaMessage
 import xyz.skidcorp.chubws.features.shop.BedwarsShop
 import xyz.skidcorp.chubws.game.PikaGameState
 
-/** Counts resources. The server never sends the ender chest unless it's open, so its counts are from the last time it was. */
+/** Counts resources. The server never sends the ender chest unless it's open, so its counts are from the last time it was, or from the last quick deposit message. */
 object ItemTracker {
     // Lazy: the item registry is not filled yet when the mod initializes
     val RESOURCES: List<Item> by lazy { listOf(Items.iron_ingot, Items.gold_ingot, Items.diamond, Items.emerald) }
 
     private var lastMatchId: Int? = null
     private var enderChestTargeted = false
+
+    /** Unlike [enderChestTargeted], looking at an NPC before the message arrives doesn't change it. */
+    private var lastChestWasEnder = false
 
     var inventory = HashMap<Item, Int>()
     var enderChest = HashMap<Item, Int>()
@@ -29,6 +34,7 @@ object ItemTracker {
             forgetOldMatch()
             scan()
         }
+        PikaGameDetector.onMessage { if (it is PikaMessage.QuickDeposit) onQuickDeposit(it) }
     }
 
     private fun forgetOldMatch() {
@@ -38,6 +44,18 @@ object ItemTracker {
         lastMatchId = PikaGameState.matchId
         inventory = count(emptyList())
         enderChest = count(emptyList())
+    }
+
+    /** Team chests send the same message, and their contents don't belong in the ender chest counter. */
+    private fun onQuickDeposit(deposit: PikaMessage.QuickDeposit) {
+        if (!lastChestWasEnder) return
+        forgetOldMatch()
+        enderChest = hashMapOf(
+            Items.iron_ingot to deposit.iron,
+            Items.gold_ingot to deposit.gold,
+            Items.diamond to deposit.diamonds,
+            Items.emerald to deposit.emeralds
+        )
     }
 
     private fun scan() {
@@ -65,8 +83,14 @@ object ItemTracker {
         when (target.typeOfHit) {
             MovingObjectPosition.MovingObjectType.ENTITY -> enderChestTargeted = false
             MovingObjectPosition.MovingObjectType.BLOCK -> when (mc.theWorld?.getBlockState(target.blockPos)?.block) {
-                Blocks.ender_chest -> enderChestTargeted = true
-                Blocks.chest, Blocks.trapped_chest -> enderChestTargeted = false
+                Blocks.ender_chest -> {
+                    enderChestTargeted = true
+                    lastChestWasEnder = true
+                }
+                Blocks.chest, Blocks.trapped_chest -> {
+                    enderChestTargeted = false
+                    lastChestWasEnder = false
+                }
             }
             else -> {}
         }

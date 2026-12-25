@@ -100,8 +100,9 @@ public final class ChuStatsuConfig extends Config {
 
     @Accordion(title = "Font", category = "General", subcategory = "Appearance")
     public static final class FontOptions {
-        @Dropdown(title = "Typeface", options = {"Minecraft", "Poppins", "Custom TTF"})
-        public static int fontMode = 1;
+        @Switch(title = "Use custom TTF",
+            description = "Off: each table uses the Minecraft or Poppins font chosen for it in the HUD editor")
+        public static boolean useCustomFont = false;
 
         @Text(title = "Custom TTF filename")
         public static String customFont = "custom.ttf";

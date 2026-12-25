@@ -9,6 +9,7 @@ import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -42,14 +43,24 @@ final class FontText {
         for (int style = 0; style < FALLBACK.length; style++)
             FALLBACK[style] = new Font(Font.DIALOG, style, (int) FONT_SIZE);
     }
+    /** Loaded once per typeface, because TAB and the HUD can use different ones. Null means Minecraft's font. */
+    private static final Map<Face, Font[]> LOADED = new EnumMap<>(Face.class);
+    private static Face face = Face.POPPINS;
     private static Font[] fonts;
     private static String selection = "";
     private static boolean clearOnDraw;
     private static long pixels;
 
+    enum Face { MINECRAFT, POPPINS, CUSTOM }
+
     private record Entry(ResourceLocation texture, int width, int height) {}
 
     private FontText() {}
+
+    /** Selects the typeface for the following measurements and drawing. */
+    static void use(Face next) {
+        face = next;
+    }
 
     static void reload() {
         selection = "";
@@ -61,11 +72,12 @@ final class FontText {
         if (fonts == null) return Minecraft.getMinecraft().fontRendererObj.getStringWidth(text);
         if (text == null || text.isEmpty()) return 0;
         // Tables measure every cell each frame, so remember the results.
-        Integer known = WIDTHS.get(text);
+        String key = key(text);
+        Integer known = WIDTHS.get(key);
         if (known != null) return known;
         if (WIDTHS.size() >= MAX_WIDTHS) WIDTHS.clear();
         int width = Math.round(measure(MEASURE, text) * SCALE);
-        WIDTHS.put(text, width);
+        WIDTHS.put(key, width);
         return width;
     }
 
@@ -76,27 +88,24 @@ final class FontText {
     static void drawColored(String text, float x, float y, int rgb) {
         ensure();
         if (text == null || text.isEmpty()) return;
+        if (clearOnDraw) {
+            clearCache();
+            clearOnDraw = false;
+        }
         if (fonts == null) {
-            if (clearOnDraw) {
-                clearCache();
-                clearOnDraw = false;
-            }
             if (ChuStatsuConfig.textShadows)
                 Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(text, x, y, rgb);
             else Minecraft.getMinecraft().fontRendererObj.drawString(text, Math.round(x), Math.round(y), rgb);
             return;
         }
-        if (clearOnDraw) {
-            clearCache();
-            clearOnDraw = false;
-        }
-        Entry entry = CACHE.get(text);
+        String key = key(text);
+        Entry entry = CACHE.get(key);
         if (entry == null) {
             BufferedImage image = raster(text);
             ResourceLocation texture = Minecraft.getMinecraft().getTextureManager()
                 .getDynamicTextureLocation("chustatsu-font", new DynamicTexture(image));
             entry = new Entry(texture, image.getWidth(), image.getHeight());
-            CACHE.put(text, entry);
+            CACHE.put(key, entry);
             pixels += (long) entry.width * entry.height;
             while (CACHE.size() > MAX_ENTRIES || pixels > MAX_PIXELS) {
                 String oldest = CACHE.keySet().iterator().next();
@@ -115,7 +124,7 @@ final class FontText {
             if (previousProgram != 0) GL20.glUseProgram(0);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            PanelStyle.blend();
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
             GL11.glDisable(GL11.GL_CULL_FACE);
@@ -142,43 +151,57 @@ final class FontText {
         }
     }
 
+    private static String key(String text) {
+        return face.ordinal() + text;
+    }
+
     private static void ensure() {
-        String next = ChuStatsuConfig.FontOptions.fontMode + ":"
-            + ChuStatsuConfig.FontOptions.customFont + ":" + ChuStatsuConfig.textShadows;
-        if (next.equals(selection)) return;
-        selection = next;
-        clearOnDraw = true;
-        WIDTHS.clear();
-        fonts = null;
-        if (ChuStatsuConfig.FontOptions.fontMode == 0) return;
+        String next = ChuStatsuConfig.FontOptions.customFont + ":" + ChuStatsuConfig.textShadows;
+        if (!next.equals(selection)) {
+            selection = next;
+            clearOnDraw = true;
+            WIDTHS.clear();
+            LOADED.clear();
+        }
+        if (!LOADED.containsKey(face)) LOADED.put(face, load(face));
+        fonts = LOADED.get(face);
+    }
+
+    private static Font[] load(Face face) {
         try {
-            if (ChuStatsuConfig.FontOptions.fontMode == 1) {
-                String[] names = {"Poppins-Regular.ttf", "Poppins-Bold.ttf",
-                    "Poppins-Italic.ttf", "Poppins-BoldItalic.ttf"};
-                Font[] loaded = new Font[names.length];
-                for (int i = 0; i < names.length; i++) {
-                    try (InputStream in = FontText.class.getResourceAsStream("/assets/chustatsu/fonts/" + names[i])) {
-                        if (in == null) throw new IllegalArgumentException("Missing bundled Poppins font");
-                        loaded[i] = Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(FONT_SIZE);
-                    }
-                }
-                fonts = loaded;
-            } else if (ChuStatsuConfig.FontOptions.fontMode == 2) {
-                String name = ChuStatsuConfig.FontOptions.customFont;
-                if (name == null || !name.matches("[A-Za-z0-9_.-]+\\.ttf"))
-                    throw new IllegalArgumentException("Invalid custom font name");
-                Path file = Minecraft.getMinecraft().mcDataDir.toPath().resolve("config/chustatsu/fonts").resolve(name);
-                if (!Files.isRegularFile(file) || Files.size(file) > 8L * 1024 * 1024)
-                    throw new IllegalArgumentException("Custom font missing or too large");
-                try (InputStream in = Files.newInputStream(file)) {
-                    Font base = Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(FONT_SIZE);
-                    fonts = new Font[] {base, base.deriveFont(Font.BOLD), base.deriveFont(Font.ITALIC),
-                        base.deriveFont(Font.BOLD | Font.ITALIC)};
-                }
-            }
+            return switch (face) {
+                case MINECRAFT -> null;
+                case POPPINS -> loadPoppins();
+                case CUSTOM -> loadCustom(ChuStatsuConfig.FontOptions.customFont);
+            };
         } catch (Exception error) {
             ChuStatsu.LOGGER.warn("Custom font unavailable; using Minecraft text", error);
-            fonts = null;
+            return null;
+        }
+    }
+
+    private static Font[] loadPoppins() throws Exception {
+        String[] names = {"Poppins-Regular.ttf", "Poppins-Bold.ttf", "Poppins-Italic.ttf", "Poppins-BoldItalic.ttf"};
+        Font[] loaded = new Font[names.length];
+        for (int i = 0; i < names.length; i++) {
+            try (InputStream in = FontText.class.getResourceAsStream("/assets/chustatsu/fonts/" + names[i])) {
+                if (in == null) throw new IllegalArgumentException("Missing bundled Poppins font");
+                loaded[i] = Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(FONT_SIZE);
+            }
+        }
+        return loaded;
+    }
+
+    private static Font[] loadCustom(String name) throws Exception {
+        if (name == null || !name.matches("[A-Za-z0-9_.-]+\\.ttf"))
+            throw new IllegalArgumentException("Invalid custom font name");
+        Path file = Minecraft.getMinecraft().mcDataDir.toPath().resolve("config/chustatsu/fonts").resolve(name);
+        if (!Files.isRegularFile(file) || Files.size(file) > 8L * 1024 * 1024)
+            throw new IllegalArgumentException("Custom font missing or too large");
+        try (InputStream in = Files.newInputStream(file)) {
+            Font base = Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(FONT_SIZE);
+            return new Font[] {base, base.deriveFont(Font.BOLD), base.deriveFont(Font.ITALIC),
+                base.deriveFont(Font.BOLD | Font.ITALIC)};
         }
     }
 

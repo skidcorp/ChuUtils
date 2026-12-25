@@ -15,9 +15,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Links nicks to real names from two kinds of evidence. A shared player UUID is certain. A single
- * player replacing another on the same team is only likely, because one player may leave just as
+ * Links nicks to real names. A shared player UUID is certain. A single player replacing another on the
+ * same team, or in TAB right after arriving, is only likely, because one player may leave just as
  * another joins; callers should also check that the visible name has no profile of its own.
+ * Join messages do not help: PikaNetwork announces nicked players by their nick.
  */
 public final class DenickTracker {
     /** Whether the current place allows team replacements to count as evidence. */
@@ -34,6 +35,7 @@ public final class DenickTracker {
     private static final long RENAME_MS = 10_000;
     private static final int MAX_IDENTITIES = 8_192;
     private static final Pattern QUIT = Pattern.compile("^BedWars\\s*►\\s*([A-Za-z0-9_]{3,16}) has quit!.*");
+    private static final Pattern JOIN = Pattern.compile("^BedWars\\s*►\\s*([A-Za-z0-9_]{3,16}) has joined!.*");
 
     private final Map<String, Set<String>> teams = new HashMap<>();
     private final Map<String, List<Change>> removed = new HashMap<>();
@@ -41,6 +43,10 @@ public final class DenickTracker {
     private final Map<String, Alias> aliases = new HashMap<>();
     private final Map<UUID, Identity> identities = new HashMap<>();
     private final Map<String, Long> quits = new HashMap<>();
+    private final Map<String, Long> joins = new HashMap<>();
+    /** Who is in TAB and since when. Removals carry only the UUID. */
+    private final Map<UUID, Change> listed = new HashMap<>();
+    private final List<Change> unlisted = new ArrayList<>();
     private final Consumer<String> diagnostic;
 
     private record Change(String key, String originalName, long time) {}
@@ -70,7 +76,8 @@ public final class DenickTracker {
         identities.put(derived, new Identity(name, now));
         if (ownId) {
             // This is the UUID's true name, so any earlier name for it was the nick.
-            aliases.remove(key(name));
+            // A likely alias stays: nicks can have such a UUID too, and TAB entries are sent repeatedly.
+            if (certain(name)) aliases.remove(key(name));
             if (renamed) learn(known.name, name, now);
         } else if (!renamed) {
             identities.putIfAbsent(id, new Identity(name, now));
@@ -83,6 +90,42 @@ public final class DenickTracker {
             // A random UUID does not say which name is real, so trust only a swap right after arrival.
             learn(name, known.name, now);
         }
+    }
+
+    /** Records the players one packet added to TAB, after their profiles. */
+    void onListed(Map<UUID, String> players, long now, Phase phase) {
+        List<String> arrived = new ArrayList<>();
+        players.forEach((id, name) -> {
+            if (PlayerNames.valid(name) && listed.putIfAbsent(id, new Change(key(name), name, now)) == null)
+                arrived.add(name);
+        });
+        unlisted.removeIf(change -> now - change.time > WINDOW_MS || quitRecently(change.key, now)
+            || arrived.stream().anyMatch(name -> key(name).equals(change.key)));
+        if (arrived.isEmpty() || unlisted.isEmpty()) return;
+        if (phase == Phase.BLOCKED || arrived.size() != 1 || unlisted.size() != 1) {
+            diagnostic.accept("skipped reason=ambiguous_tab_swap arrived=" + arrived + " removed="
+                + unlisted.stream().map(Change::originalName).toList() + " phase=" + phase);
+            unlisted.clear();
+            return;
+        }
+        Change previous = unlisted.remove(0);
+        String nick = key(arrived.get(0));
+        // Someone announced under this name was not hiding it.
+        if (aliases.containsKey(nick) || candidates.containsKey(nick) || joins.containsKey(previous.key)) return;
+        (phase == Phase.ALLOWED ? aliases : candidates).put(nick, new Alias(previous.originalName, false, null, now));
+        diagnostic.accept((phase == Phase.ALLOWED ? "mapped" : "held") + " nick=" + arrived.get(0)
+            + " original=" + previous.originalName + " reason=tab_swap elapsedMs=" + (now - previous.time));
+    }
+
+    /**
+     * Records a player leaving TAB and returns their name. Only one that has just arrived can be a player
+     * about to get their nick.
+     */
+    String onUnlisted(UUID id, long now) {
+        Change entry = listed.remove(id);
+        if (entry == null) return null;
+        if (now - entry.time <= RENAME_MS) unlisted.add(new Change(entry.key, entry.originalName, now));
+        return entry.originalName;
     }
 
     private void learn(String nick, String realName, long now) {
@@ -199,6 +242,7 @@ public final class DenickTracker {
     /** Settles held evidence once the sidebar shows where the player is. */
     void update(Phase phase, long now) {
         quits.values().removeIf(time -> now - time > QUIT_MS);
+        joins.values().removeIf(time -> now - time > RENAME_MS);
         if (candidates.isEmpty()) return;
         if (phase == Phase.ALLOWED) {
             candidates.forEach((nick, alias) -> {
@@ -213,12 +257,25 @@ public final class DenickTracker {
     /** A real departure explains a removal, whether its message arrives before or after the packets. */
     void onChat(String raw, long now) {
         if (raw == null) return;
-        Matcher quit = QUIT.matcher(FormatCodes.strip(raw).trim());
+        String message = FormatCodes.strip(raw).trim();
+        Matcher join = JOIN.matcher(message);
+        if (join.matches()) {
+            String name = key(join.group(1));
+            joins.put(name, now);
+            candidates.values().removeIf(alias -> fromTab(alias, name));
+            aliases.values().removeIf(alias -> fromTab(alias, name));
+            return;
+        }
+        Matcher quit = QUIT.matcher(message);
         if (!quit.matches()) return;
         String name = key(quit.group(1));
         quits.put(name, now);
         candidates.values().removeIf(alias -> explainedBy(alias, name, now));
         aliases.values().removeIf(alias -> explainedBy(alias, name, now));
+    }
+
+    private static boolean fromTab(Alias alias, String realName) {
+        return !alias.certain && alias.team == null && key(alias.realName).equals(realName);
     }
 
     private static boolean explainedBy(Alias alias, String quitter, long now) {
@@ -276,6 +333,9 @@ public final class DenickTracker {
 
     public void reset() {
         resetTeams();
+        listed.clear();
+        unlisted.clear();
+        joins.clear();
         aliases.clear();
         identities.clear();
         quits.clear();

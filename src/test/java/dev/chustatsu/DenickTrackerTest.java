@@ -1,9 +1,11 @@
 package dev.chustatsu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -164,5 +166,60 @@ public final class DenickTrackerTest {
         tracker.onProfile(id, "Disguise", 1000);
         tracker.onProfile(id, "RealPlayer", 60_000);
         assertEquals("RealPlayer", tracker.resolve("RealPlayer"));
+    }
+
+    private static void tabSwap(DenickTracker tracker, String original, String nick, long at) {
+        UUID first = UUID.randomUUID();
+        tracker.onListed(Map.of(first, original), at, DenickTracker.Phase.ALLOWED);
+        assertEquals(original, tracker.onUnlisted(first, at + 50));
+        tracker.onListed(Map.of(UUID.randomUUID(), nick), at + 60, DenickTracker.Phase.ALLOWED);
+    }
+
+    @Test
+    public void linksANameThatReplacesAnotherInTabOnArrival() {
+        DenickTracker tracker = new DenickTracker();
+        tabSwap(tracker, "RealPlayer", "Disguise", 1000);
+        assertEquals("RealPlayer", tracker.resolve("Disguise"));
+        assertFalse(tracker.certain("Disguise"));
+        tracker.onChat("BedWars ► Disguise has joined! (3/16)", 1100);
+        assertEquals("RealPlayer", tracker.resolve("Disguise"));
+    }
+
+    @Test
+    public void announcedPlayersLeavingTabAreNotNicks() {
+        DenickTracker tracker = new DenickTracker();
+        tabSwap(tracker, "Visitor", "Joiner", 1000);
+        tracker.onChat("BedWars ► Visitor has quit! (2/16)", 1100);
+        assertEquals("Joiner", tracker.resolve("Joiner"));
+        tracker.onChat("BedWars ► Announced has joined! (3/16)", 5000);
+        tabSwap(tracker, "Announced", "Another", 5000);
+        assertEquals("Another", tracker.resolve("Another"));
+        tabSwap(tracker, "LateMessage", "Third", 9000);
+        tracker.onChat("BedWars ► LateMessage has joined! (3/16)", 9100);
+        assertEquals("Third", tracker.resolve("Third"));
+    }
+
+    @Test
+    public void ignoresTabChangesThatFitSeveralPlayers() {
+        DenickTracker tracker = new DenickTracker();
+        UUID one = UUID.randomUUID(), two = UUID.randomUUID(), old = UUID.randomUUID();
+        tracker.onListed(Map.of(one, "One", two, "Two"), 1000, DenickTracker.Phase.ALLOWED);
+        tracker.onUnlisted(one, 1100);
+        tracker.onUnlisted(two, 1100);
+        tracker.onListed(Map.of(UUID.randomUUID(), "Maybe"), 1200, DenickTracker.Phase.ALLOWED);
+        assertEquals("Maybe", tracker.resolve("Maybe"));
+        // Someone who has been here for a while is leaving, not getting a nick.
+        tracker.onListed(Map.of(old, "Regular"), 2000, DenickTracker.Phase.ALLOWED);
+        tracker.onUnlisted(old, 60_000);
+        tracker.onListed(Map.of(UUID.randomUUID(), "Newcomer"), 60_100, DenickTracker.Phase.ALLOWED);
+        assertEquals("Newcomer", tracker.resolve("Newcomer"));
+    }
+
+    @Test
+    public void repeatedTabEntryKeepsALikelyNick() {
+        DenickTracker tracker = new DenickTracker();
+        swap(tracker, "RealPlayer", "Disguise", 1000, DenickTracker.Phase.ALLOWED);
+        tracker.onProfile(DenickTracker.offlineId("Disguise"), "Disguise", 90_000);
+        assertEquals("RealPlayer", tracker.resolve("Disguise"));
     }
 }

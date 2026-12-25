@@ -29,7 +29,7 @@ public final class HudConfig extends Config {
     @Slider(title = "Max HUD players", min = 1, max = 40, step = 1, category = "Appearance")
     public static int hudMaxPlayers = 16;
 
-    @Switch(title = "HUD header", category = "Appearance")
+    @Switch(title = "HUD header", description = "Show the column names above the statistics", category = "Appearance")
     public static boolean hudShowHeader = true;
 
     @Switch(title = "Combine HUD rank with name", category = "Appearance")

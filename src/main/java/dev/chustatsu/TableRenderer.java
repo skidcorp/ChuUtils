@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.network.NetworkPlayerInfo;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.scoreboard.ScoreObjective;
 import net.minecraft.scoreboard.Scoreboard;
@@ -36,11 +37,16 @@ final class TableRenderer {
 
     /** Measured table. The panel follows the table's size with a resize animation. */
     record Frame(List<String> columns, int[] widths, List<Row> rows, List<TableLayoutMotion.Display<Row>> displayRows,
-                 int tableWidth, int panelWidth, int panelHeight, int rowHeight, boolean header, long now) {
-        int topRows() { return header ? 2 : 0; }
+                 int tableWidth, int panelWidth, int panelHeight, int rowHeight, boolean header, boolean title, long now) {
+        int topRows() { return headerRows(header, title); }
         int tableHeight() { return rowHeight * (rows.size() + topRows()); }
         /** Vertically centers capital letters and heads within a row. */
         int textY() { return (rowHeight - 7) / 2; }
+    }
+
+    /** Column names take one row, and the title above them another. */
+    static int headerRows(boolean header, boolean title) {
+        return !header ? 0 : title ? 2 : 1;
     }
 
     private final boolean tab;
@@ -71,6 +77,7 @@ final class TableRenderer {
 
     /** Column widths fit every given row, although only the first {@code limit} are drawn. */
     Frame measure(Minecraft mc, TableStyle style, List<Row> rows, int limit, List<String> columns, boolean header) {
+        FontText.use(style.face());
         Map<String, String> names = new HashMap<>();
         for (Row row : rows) names.put(row.name, displayName.apply(row.name));
         int[] widths = new int[columns.size()];
@@ -99,7 +106,7 @@ final class TableRenderer {
         for (Row row : rows) ensureStatusWidth(columns, widths, row.stats);
         int tableWidth = 0;
         for (int width : widths) tableWidth += width;
-        if (header) tableWidth = Math.max(tableWidth, FontText.width(title()) + 2 * style.insetX());
+        if (header && tab) tableWidth = Math.max(tableWidth, FontText.width(title()) + 2 * style.insetX());
 
         List<Row> shown = rows.subList(0, Math.min(limit, rows.size()));
         int rowHeight = shown.size() > COMPACT_ROWS ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
@@ -107,15 +114,16 @@ final class TableRenderer {
         int resize = style.resizeDuration();
         List<TableLayoutMotion.Display<Row>> displayRows = layout.update(shown, Row::name, now,
             style.exitDuration(), resize, !ChuStatsuConfig.lowPerformanceMode, style.exitAnimation() != 0);
-        layout.size(tableWidth, rowHeight * (shown.size() + (header ? 2 : 0)), now, resize);
+        layout.size(tableWidth, rowHeight * (shown.size() + headerRows(header, tab)), now, resize);
         return new Frame(columns, widths, shown, displayRows, tableWidth,
             Math.max(1, Math.round(layout.width(now, resize))),
-            Math.max(1, Math.round(layout.height(now, resize))), rowHeight, header, now);
+            Math.max(1, Math.round(layout.height(now, resize))), rowHeight, header, tab, now);
     }
 
     /** Draws with the first cell at {@code x, y}. The optional overview sits below the panel. */
     void draw(Minecraft mc, ScaledResolution window, TableStyle style, Frame frame, int x, int y, float scale,
               boolean show, float progress, String overview) {
+        FontText.use(style.face());
         int left = x - style.insetX(), top = y - style.insetY();
         int outerWidth = frame.panelWidth + 2 * style.insetX();
         int outerHeight = frame.panelHeight + 2 * style.insetY();
@@ -144,10 +152,13 @@ final class TableRenderer {
     }
 
     private static void drawHeader(Frame frame, int x, int y) {
-        String title = title();
-        float at = x + (frame.panelWidth - FontText.width(title)) / 2f;
-        FontText.drawColored(BRAND, at, y + frame.textY(), ACCENT);
-        FontText.draw(title.substring(BRAND.length()), at + FontText.width(BRAND), y + frame.textY());
+        if (frame.title) {
+            String title = title();
+            float at = x + (frame.panelWidth - FontText.width(title)) / 2f;
+            FontText.drawColored(BRAND, at, y + frame.textY(), ACCENT);
+            FontText.draw(title.substring(BRAND.length()), at + FontText.width(BRAND), y + frame.textY());
+        }
+        int columnsY = y + frame.rowHeight * (frame.topRows() - 1) + frame.textY();
         int cellX = x;
         for (int c = 0; c < frame.columns.size(); c++) {
             String column = frame.columns.get(c);
@@ -155,7 +166,7 @@ final class TableRenderer {
                 String header = ColumnLayout.header(column);
                 // The HP heart brings its own color, which the accent would tint.
                 FontText.drawColored(header, textX(column, header, cellX, frame.widths[c]),
-                    y + frame.rowHeight + frame.textY(), header.startsWith("§") ? 0xFFFFFF : HEADER_COLOR);
+                    columnsY, header.startsWith("§") ? 0xFFFFFF : HEADER_COLOR);
             }
             cellX += frame.widths[c];
         }
@@ -274,7 +285,7 @@ final class TableRenderer {
     private static void drawHead(Minecraft mc, NetworkPlayerInfo info, int x, int y) {
         try {
             mc.getTextureManager().bindTexture(info.getLocationSkin());
-            GL11.glColor4f(1f, 1f, 1f, 1f);
+            GlStateManager.color(1f, 1f, 1f, 1f);
             Gui.drawModalRectWithCustomSizedTexture(x, y, 8f, 8f, 8, 8, 64f, 64f);
             if (ChuStatsuConfig.threeDimensionalHeads) {
                 GL11.glPushMatrix();
@@ -305,7 +316,7 @@ final class TableRenderer {
 
     /** Draws column dividers with gaps where a row's status text spans several columns. */
     private static void drawDividers(Frame frame, int x, int y) {
-        int top = y + (frame.header ? frame.rowHeight : 0);
+        int top = y + frame.rowHeight * Math.max(0, frame.topRows() - 1);
         int rowTop = y + frame.rowHeight * frame.topRows();
         int bottom = y + frame.tableHeight();
         int[][] spans = new int[frame.rows.size()][];
@@ -344,7 +355,8 @@ final class TableRenderer {
         int sy = Math.round(mc.displayHeight - (top + height * scale) * py);
         int sw = Math.max(1, Math.round(width * scale * px));
         int sh = Math.max(1, Math.round(height * scale * py));
-        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT | GL11.GL_ENABLE_BIT);
+        // Only the scissor: restoring more behind GlStateManager leaves its cached state wrong.
+        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         GL11.glScissor(sx, sy, sw, sh);
     }

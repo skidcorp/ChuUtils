@@ -108,7 +108,7 @@ public final class PikaStatsClient {
     }
 
     private static String modVersion() {
-        return FabricLoader.getInstance().getModContainer("chustatsu")
+        return FabricLoader.getInstance().getModContainer("chuutils")
             .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("dev");
     }
 
@@ -120,6 +120,13 @@ public final class PikaStatsClient {
     /** Allows a key the player entered again to be tried after an earlier rejection. */
     public void retryKey() {
         rejectedKey = null;
+    }
+
+    /** Forgets everything loaded, so the next request for each player asks the API again. */
+    public void reload() {
+        cache.clear();
+        profiles.clear();
+        retryKey();
     }
 
     public StatsView get(String username, int mode, int period, int ttlSeconds) {

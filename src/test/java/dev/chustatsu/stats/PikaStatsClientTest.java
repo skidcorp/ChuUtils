@@ -52,6 +52,32 @@ public final class PikaStatsClientTest {
     }
 
     @Test
+    public void reloadAsksTheApiAgainBeforeTheCacheExpires() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger wins = new AtomicInteger();
+        server.createContext("/api/profile/", exchange -> {
+            byte[] body = (exchange.getRequestURI().getQuery() == null ? "{}"
+                : "{\"Wins\":{\"entries\":[{\"id\":\"Alice\",\"value\":" + wins.incrementAndGet() + "}]}}")
+                .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (var output = exchange.getResponseBody()) { output.write(body); }
+            exchange.close();
+        });
+        server.start();
+        PikaStatsClient client = new PikaStatsClient("http://127.0.0.1:"
+            + server.getAddress().getPort() + "/api/profile/");
+        try {
+            assertEquals(1, await(client, "Alice", 0).wins());
+            assertEquals(1, client.get("Alice", 0, 0, 300).wins());
+            client.reload();
+            assertEquals(2, await(client, "Alice", 0).wins());
+        } finally {
+            client.close();
+            server.stop(0);
+        }
+    }
+
+    @Test
     public void neverForwardsThePrivateKeyToARedirectTarget() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         AtomicInteger redirected = new AtomicInteger();

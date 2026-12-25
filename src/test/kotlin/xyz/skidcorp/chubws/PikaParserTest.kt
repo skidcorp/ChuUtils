@@ -79,6 +79,17 @@ class PikaParserTest {
         for ((line, expected) in samples) assertEquals(expected, PikaParser.parseChat(line), line)
     }
 
+    /** Lines from real game logs; the last one has the counter a chat mod adds to repeated messages. */
+    @Test
+    fun quickDeposit() {
+        val prefix = "QUICK DEPOSIT! Chest now holds:"
+        assertEquals(PikaMessage.QuickDeposit(309, 69, 23, 0), PikaParser.parseChat("$prefix 309 Iron Ingots, 69 Golden Ingots, 23 Diamonds."))
+        assertEquals(PikaMessage.QuickDeposit(117, 29, 3, 6), PikaParser.parseChat("$prefix 117 Iron Ingots, 29 Golden Ingots, 6 Emeralds, 3 Diamonds."))
+        assertEquals(PikaMessage.QuickDeposit(1, 1, 0, 0), PikaParser.parseChat("§a$prefix §f1 Iron Ingot, 1 Golden Ingot."))
+        assertEquals(PikaMessage.QuickDeposit(0, 0, 1, 0), PikaParser.parseChat("$prefix 1 Diamond. (2)"))
+        assertNull(PikaParser.parseChat("RED Alex: $prefix 64 Diamonds."))
+    }
+
     @Test
     fun syntheticChat() {
         assertEquals(BedDestroyed(null), PikaParser.parseChat("Your Bed has been destroyed by Someone"))

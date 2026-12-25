@@ -2,6 +2,7 @@ package dev.chustatsu;
 
 import kotlin.Pair;
 import net.minecraft.client.Minecraft;
+import org.polyfrost.oneconfig.api.hud.v1.Font;
 import org.polyfrost.oneconfig.api.hud.v1.Hud;
 import org.polyfrost.oneconfig.api.hud.v1.HudManager;
 import org.polyfrost.oneconfig.api.hud.v1.TextHud;
@@ -19,6 +20,14 @@ public abstract class TableHud extends TextHud {
         setStaticH(64);
         setShowBackground(false);
         setShowShadow(false);
+        setFont(Font.Poppins);
+    }
+
+    /** The font picked for a table in the HUD editor, unless a custom one replaces it. */
+    static FontText.Face face(Class<? extends TableHud> type) {
+        if (ChuStatsuConfig.FontOptions.useCustomFont) return FontText.Face.CUSTOM;
+        TableHud table = active(type);
+        return table != null && table.getFont() == Font.Minecraft ? FontText.Face.MINECRAFT : FontText.Face.POPPINS;
     }
 
     @Override

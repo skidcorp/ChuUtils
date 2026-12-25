@@ -27,7 +27,10 @@ The menus are listed under **chuutils** in the OneConfig sidebar: chubws, ChuSta
 - Statistics tables in TAB and a movable HUD, with configurable columns, sorting, fonts, backgrounds and animations, plus one statistic on nametags.
 - Double-tap TAB to lock the TAB table open, and double-tap again to close it. Turn this off or change the speed in ChuStatsu TAB.
 - `/stats <player>` looks up a player.
+- `/chustats reload` loads all statistics from the API again.
+- Denicking is optional and experimental. It shows the real name and statistics behind a nick when the server reveals them while the player joins, so it cannot find every nick.
 - Statistics need a PikaNetwork API key. It is fetched automatically by default; otherwise run `/apikey`, then `/setapikey <key>`.
+- Pick the Minecraft or Poppins font for each table in **Edit HUD**, or turn on **Use custom TTF** in ChuStatsu.
 - Custom images go in `config/chustatsu/backgrounds/` and fonts in `config/chustatsu/fonts/`.
 
 ## chubws features
@@ -45,7 +48,6 @@ The menus are listed under **chuutils** in the OneConfig sidebar: chubws, ChuSta
 | Height overlay | Darkens blocks at the build limit | Restylers |
 | Colored beds | Beds in their team's color | Restylers |
 | Bed status HUD | Every team, and whether its bed still stands (✔), is gone (✘) or the team is out | HUD |
-| Bed labels | The team's name floating above its bed | Restylers |
 | Hardcore hearts | Hardcore hearts once your bed is gone | Restylers |
 | Hide armor | Hides leather armor | Restylers |
 
@@ -55,7 +57,7 @@ PikaNetwork has no public mod API, so chubws reads what the server sends to ever
 
 - The server doesn't publish the build limit. Set **Build Limit Y** under Restylers to use the height overlay and the Height Limit HUD.
 - A teammate's health is only known while the server sends it, otherwise the HUD shows `?`.
-- Ender Chest amounts are from the last time you opened the chest.
+- Ender Chest amounts are from the last time you opened the chest or quick deposited into it.
 - Whether the shop accepts a middle click as a purchase is not confirmed. If clicks stop buying, turn off **Use Middle Click in Shop**.
 - Bed colors are worked out from the shopkeepers, wool and players near each bed. A bed that can't be told apart keeps the vanilla look.
 - Upgrades bought before you joined or rejoined a match are not known.

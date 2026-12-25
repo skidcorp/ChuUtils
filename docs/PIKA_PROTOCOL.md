@@ -79,6 +79,8 @@ A number without a bed marker says nothing about the bed. The bed is then taken 
 | `Team Upgrade ▸ <player> purchased Sharpened Swords I.` | CONFIRMED | KRO |
 | The same message for traps | UNVERIFIED | |
 | `<trap> has been triggered`, `was set off` or `activated` | UNVERIFIED | |
+| `QUICK DEPOSIT! Chest now holds: 309 Iron Ingots, 69 Golden Ingots, 23 Diamonds.` | CONFIRMED | real game logs |
+| The same message is sent for team chests and the ender chest, so the chest you looked at last decides | UNVERIFIED | |
 | `won the game` or `game has ended` | CONFIRMED | NBT |
 | Team chat `BLUE <player>: text`, never read as a server message | CONFIRMED | KRO |
 
@@ -100,5 +102,5 @@ From GUIDE, CONFIRMED as names: Forge (4 levels), Maniac Miner (2), Sharpened Sw
 
 - **Build limit**: no source gives a value or a refusal message, so it is a setting. Private games let the owner choose it (NBT).
 - **Owner of a bed**: worked out from, in this order: the base's shopkeepers, who wear leather armor in the team's color and have it in their bold name (reported by a player); whose players are near it in the first 10 seconds; at least 5 wool blocks of a color that this base has more of than every other base; other dyed blocks, compared the same way; whose players are seen near it later; and the last bed goes to the last team. A bed that can't be told apart keeps the vanilla look.
-- **Ender chest contents**: only sent while it is open, so the counts are from the last time you opened it.
+- **Ender chest contents**: only sent while it is open, so the counts are from the last time you opened it or quick deposited into it.
 - **Upgrades bought before you joined** a running match.

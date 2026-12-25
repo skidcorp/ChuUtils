@@ -11,9 +11,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -29,6 +31,7 @@ import org.polyfrost.oneconfig.api.hud.v1.Section;
 /** Samples game state on the client thread; API work remains on the service thread. */
 public final class StatsController {
     private static final int DEFAULT_TAB_TOP = 10;
+    private static final long RELOAD_COOLDOWN_MS = 5_000;
     private static final String[] NAMETAG_STATS = {"FKDR", "Level", "WLR", "Winstreak", "Final kills", "Wins", "Beds"};
     private static final String[] OTHER_PARTY_COLORS = {"§c", "§9", "§a", "§e", "§b", "§f", "§d", "§7"};
     private final PikaStatsClient api = new PikaStatsClient();
@@ -57,6 +60,7 @@ public final class StatsController {
     private TableHud.TabTable positionedTabHandle;
     private Object denickScoreboard;
     private boolean apiKeyHintShown;
+    private long reloadedAt;
 
     public void tick() {
         if (ChuStatsuConfig.migrateNameColumns()) ChuStatsu.saveConfig();
@@ -177,9 +181,10 @@ public final class StatsController {
         otherParties.setWaiting(false);
         if (!PikaContext.onPika(mc)) {
             social.reset();
-            denick.reset();
             matchOverview = null;
         }
+        // The player can be missing for a moment during a server switch, which is when nicks are found.
+        if (!PikaContext.onPikaServer(mc)) denick.reset();
     }
 
     private void groupOtherArrivals(List<String> names) {
@@ -428,6 +433,11 @@ public final class StatsController {
             ChuStatsu.openConfig();
             return;
         }
+        if (message.equalsIgnoreCase("/chustats") || message.toLowerCase(Locale.ROOT).startsWith("/chustats ")) {
+            event.cancelled = true;
+            command(Minecraft.getMinecraft(), message.substring("/chustats".length()).trim());
+            return;
+        }
         if (message.equalsIgnoreCase("/setapikey") || message.toLowerCase(Locale.ROOT).startsWith("/setapikey ")) {
             // Always cancelled, so a key never reaches the server, even a mistyped one.
             event.cancelled = true;
@@ -445,6 +455,22 @@ public final class StatsController {
                 tell(mc, "§bChuStatsu §7Loading " + parts[1] + "...");
             }
         }
+    }
+
+    private void command(Minecraft mc, String option) {
+        if (!option.equalsIgnoreCase("reload")) {
+            tell(mc, "§bChuStatsu §7Usage: /chustats <option>");
+            tell(mc, "§f reload §7- Load everyone's statistics from the API again");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - reloadedAt < RELOAD_COOLDOWN_MS) {
+            tell(mc, "§bChuStatsu §7Statistics were just reloaded. Wait a few seconds.");
+            return;
+        }
+        reloadedAt = now;
+        api.reload();
+        tell(mc, "§bChuStatsu §7Reloading statistics...");
     }
 
     private void setApiKey(Minecraft mc, String input) {
@@ -526,14 +552,21 @@ public final class StatsController {
         boolean remove = packet.getAction() == S38PacketPlayerListItem.Action.REMOVE_PLAYER;
         if (!add && !remove) return;
         long now = System.currentTimeMillis();
+        Map<UUID, String> added = new LinkedHashMap<>();
         for (S38PacketPlayerListItem.AddPlayerData entry : packet.getEntries()) {
-            if (entry.getProfile() == null) continue;
-            String name = entry.getProfile().getName();
-            if (add) denick.onProfile(entry.getProfile().getId(), name, now);
+            if (entry.getProfile() == null || entry.getProfile().getId() == null) continue;
+            UUID id = entry.getProfile().getId();
+            String name = add ? entry.getProfile().getName() : denick.onUnlisted(id, now);
+            if (add) {
+                denick.onProfile(id, name, now);
+                added.put(id, name);
+            }
+            DebugFiles.denick("tab " + (add ? "add" : "remove") + " name=" + name + " uuidVersion=" + id.version());
             if (!ChuStatsuConfig.detectOtherParties) continue;
             if (add) otherParties.arrived(name, now);
             else otherParties.left(name);
         }
+        if (add) denick.onListed(added, now, denickPhase(PikaContext.sidebarState(Minecraft.getMinecraft())));
     }
 
     private static void tell(Minecraft mc, String message) {

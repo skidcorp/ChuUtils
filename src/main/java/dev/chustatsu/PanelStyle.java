@@ -1,6 +1,7 @@
 package dev.chustatsu;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -46,6 +47,16 @@ final class PanelStyle {
 
     private PanelStyle() {}
 
+    /**
+     * Normal blending that also adds up alpha correctly. HUD caches such as Polydium's draw the overlay into a
+     * transparent framebuffer first; with plain glBlendFunc translucent surfaces come out too light there, and
+     * flicker whenever the cache switches between its copy and direct drawing.
+     */
+    static void blend() {
+        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+            GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
     static void panel(int left, int top, int right, int bottom, int opacity, boolean glass) {
         if (right <= left || bottom <= top) return;
         if (glass && !ChuStatsuConfig.lowPerformanceMode && blur(left, top, right, bottom, opacity)) return;
@@ -63,7 +74,7 @@ final class PanelStyle {
             if (previousProgram != 0) GL20.glUseProgram(0);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            blend();
             GL11.glDisable(GL11.GL_ALPHA_TEST);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
@@ -155,7 +166,7 @@ final class PanelStyle {
             GL20.glUniform2f(panelUniform, r - l, b - t);
             GL20.glUniform1f(tintUniform, clamp(opacity) / 100f);
             GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            blend();
             GL11.glBegin(GL11.GL_QUADS);
             GL11.glTexCoord2f(0, 0); GL11.glVertex2f(l, t);
             GL11.glTexCoord2f(r - l, 0); GL11.glVertex2f(r, t);

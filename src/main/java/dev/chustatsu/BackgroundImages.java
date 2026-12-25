@@ -156,7 +156,7 @@ final class BackgroundImages {
             try {
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GL11.glEnable(GL11.GL_BLEND);
-                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                PanelStyle.blend();
                 GL11.glColor4f(1f, 1f, 1f, Math.max(10, Math.min(100, opacity)) / 100f);
                 Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
                 GL11.glTranslatef(drawX, drawY, 0);

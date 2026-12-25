@@ -26,6 +26,9 @@ sealed interface PikaMessage {
     data class PlayerDied(val name: String) : PikaMessage
     data class UpgradePurchased(val item: String) : PikaMessage
     data class TrapTriggered(val trap: String) : PikaMessage
+
+    /** Everything the chest holds after a quick deposit. The message doesn't say which chest it is. */
+    data class QuickDeposit(val iron: Int, val gold: Int, val diamonds: Int, val emeralds: Int) : PikaMessage
 }
 
 /** Text in, data out. docs/PIKA_PROTOCOL.md lists the source and the certainty of every format. */
@@ -53,6 +56,8 @@ object PikaParser {
     private val ELIMINATED = Regex("^\\W*Team (\\w+) has been eliminated\\b", RegexOption.IGNORE_CASE)
     private val PURCHASE = Regex("^Team Upgrade\\W+$NAME purchased (.+?)[.!]*$", RegexOption.IGNORE_CASE)
     private val TRAP = Regex("^(?:Team Upgrade\\W+)?(?:Your )?(.+?)(?: trap)? (?:has been|was) (?:triggered|set off|activated)\\b", RegexOption.IGNORE_CASE)
+    private val QUICK_DEPOSIT = Regex("^QUICK DEPOSIT! Chest now holds: (.+)$", RegexOption.IGNORE_CASE)
+    private val DEPOSITED = Regex("(\\d[\\d,]*) (Iron Ingot|Gold(?:en)? Ingot|Diamond|Emerald)s?(?=[,.]|$)", RegexOption.IGNORE_CASE)
     private val PLAYER_CHAT = Regex("^[^:»]*$NAME\\s*[:»]\\s")
     private val FINAL_KILL = Regex("^($NAME)\\b.*\\bFINAL KILL(?: \\[x\\d+])?$")
     private val KILL = Regex("^($NAME) (?:(?:has been|was|got) (?:killed|slain|shot|blown|irradiated|killaura'd|attacked)|slipped into the void|fell|died|drowned|met the hacker)\\b")
@@ -120,12 +125,22 @@ object PikaParser {
         return TeamColor.entries.firstOrNull { it.code == code }
     }
 
+    /** Resources that aren't listed are not in the chest. */
+    private fun parseDeposit(contents: String): PikaMessage.QuickDeposit? {
+        val amounts = DEPOSITED.findAll(contents).associate {
+            it.groupValues[2].take(4).lowercase() to (it.groupValues[1].replace(",", "").toIntOrNull() ?: return null)
+        }
+        if (amounts.isEmpty()) return null
+        return PikaMessage.QuickDeposit(amounts["iron"] ?: 0, amounts["gold"] ?: 0, amounts["diam"] ?: 0, amounts["emer"] ?: 0)
+    }
+
     fun parseChat(raw: String): PikaMessage? {
         val message = clean(raw)
 
         // Anchored formats a player's chat line can't imitate, because it starts with their team or rank
         if (MATCH_START.matches(message)) return PikaMessage.MatchStart
         QUEUE.find(message)?.let { return PikaMessage.QueueSize(it.groupValues[1].toInt()) }
+        QUICK_DEPOSIT.find(message)?.let { return parseDeposit(it.groupValues[1]) }
         PURCHASE.find(message)?.let { return PikaMessage.UpgradePurchased(it.groupValues[1]) }
         BED_DESTROYED.find(message)?.let {
             val owner = it.groupValues[1].ifEmpty { it.groupValues[2] }
