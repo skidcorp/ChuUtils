@@ -15,6 +15,7 @@ object ChubwsConfig : Config(
     val DEPENDENCIES: List<Pair<String, List<String>>> = listOf(
         "heightOverlay" to listOf("heightOverlayOpacity"),
         "blockNotify" to listOf("blockNumber", "blockNotifySound"),
+        "autoplay" to listOf("autoplayDelay", "autoplayWhenEliminated"),
         "teammateDeathSound" to listOf("teammateDeathSoundType"),
     )
 
@@ -132,6 +133,31 @@ object ChubwsConfig : Config(
         subcategory = SUBCATEGORY_LOCATION_HUDS
     )
     var infoHudsInfo: Nothing? = null
+
+    private const val CATEGORY_AUTOPLAY = "Autoplay"
+
+    @Switch(
+        title = "Autoplay",
+        description = "Join another game of the same mode when a match ends: /bw1 for solo, /bw2 for doubles, /bw3 for triples and /bw4 for quads. Leaving the match first cancels it.",
+        category = CATEGORY_AUTOPLAY
+    )
+    var autoplay = false
+
+    @Slider(
+        title = "Autoplay Delay (Seconds)",
+        description = "How long to wait before joining the next game.",
+        min = 0f, max = 30f,
+        step = 0.5f,
+        category = CATEGORY_AUTOPLAY
+    )
+    var autoplayDelay = 3f
+
+    @Switch(
+        title = "Also When Your Team Is Eliminated",
+        description = "Don't wait for the match to end once your whole team is out.",
+        category = CATEGORY_AUTOPLAY
+    )
+    var autoplayWhenEliminated = true
 
     private const val CATEGORY_POTION_EFFECTS = "Potion Effects"
 

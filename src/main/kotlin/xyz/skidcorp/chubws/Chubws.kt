@@ -4,6 +4,7 @@ import net.ornithemc.osl.entrypoints.api.ModInitializer
 import xyz.skidcorp.chubws.commands.*
 import xyz.skidcorp.chubws.config.*
 import xyz.skidcorp.chubws.detector.PikaGameDetector
+import xyz.skidcorp.chubws.features.autoplay.*
 import xyz.skidcorp.chubws.features.hud.*
 import xyz.skidcorp.chubws.features.notifications.*
 import xyz.skidcorp.chubws.features.render.*
@@ -37,6 +38,8 @@ class Chubws : ModInitializer {
         BlockNotifier.register()
 
         TeammateDeathNotifier.register()
+
+        Autoplay.register()
 
         Debug.forceLog("${Constants.MOD_VERSION} Initialized!")
     }

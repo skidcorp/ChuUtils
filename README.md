@@ -42,6 +42,7 @@ The menus are listed under **chuutils** in the OneConfig sidebar: chubws, ChuSta
 | Upgrades & traps | Team upgrades and traps bought this game | HUD |
 | Teammate HUD | Teammates' health and who is dead; `?` when the health is unknown | HUD |
 | Teammate death sound | Plays the sound you choose when a teammate dies | Teammates |
+| Autoplay | Joins another game of the same mode (`/bw1` to `/bw4`) after a delay you set, when the match ends or your team is out; off by default | Autoplay |
 | Block notifier | Plays the sound you choose when your blocks run low, and again when the last one is gone | Location |
 | Height limit, map and mode | One text HUD each | HUD |
 | Mining Fatigue notification | Notifies you when you get Mining Fatigue | Potion Effects |

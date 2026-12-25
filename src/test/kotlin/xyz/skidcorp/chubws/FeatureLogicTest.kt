@@ -1,5 +1,7 @@
 package xyz.skidcorp.chubws
 
+import xyz.skidcorp.chubws.detector.PikaParser
+import xyz.skidcorp.chubws.features.autoplay.Autoplay
 import xyz.skidcorp.chubws.features.notifications.BlockAlerts
 import xyz.skidcorp.chubws.features.notifications.BlockAlerts.Alert
 import xyz.skidcorp.chubws.features.render.BedEvidence
@@ -27,6 +29,19 @@ class FeatureLogicTest {
         assertNull(alerts.update(0, 0, 10))
         assertNull(alerts.update(64, 64, 10))
         assertNull(alerts.update(0, 0, 10), "lost everything by dying")
+    }
+
+    @Test
+    fun autoplayCommands() {
+        assertEquals("/bw1", Autoplay.commandFor(PikaParser.modeOf(8, 8)))
+        assertEquals("/bw2", Autoplay.commandFor(PikaParser.modeOf(16, 8)))
+        assertEquals("/bw3", Autoplay.commandFor(PikaParser.modeOf(12, 4)))
+        assertEquals("/bw4", Autoplay.commandFor(PikaParser.modeOf(16, 4)))
+        assertEquals("/bw2", Autoplay.commandFor("Duos"))
+        assertEquals("/bw3", Autoplay.commandFor("TRIOS"))
+        assertEquals("/bw4", Autoplay.commandFor("Quad"))
+        assertNull(Autoplay.commandFor(PikaParser.modeOf(2, 2)))
+        assertNull(Autoplay.commandFor(null))
     }
 
     @Test

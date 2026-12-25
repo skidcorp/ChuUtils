@@ -81,6 +81,7 @@ A number without a bed marker says nothing about the bed. The bed is then taken 
 | `<trap> has been triggered`, `was set off` or `activated` | UNVERIFIED | |
 | `QUICK DEPOSIT! Chest now holds: 309 Iron Ingots, 69 Golden Ingots, 23 Diamonds.` | CONFIRMED | real game logs |
 | The same message is sent for team chests and the ender chest, so the chest you looked at last decides | UNVERIFIED | |
+| `/bw1`, `/bw2`, `/bw3` and `/bw4` join solo, doubles, triples and quads | UNVERIFIED | reported by a player |
 | `won the game` or `game has ended` | CONFIRMED | NBT |
 | Team chat `BLUE <player>: text`, never read as a server message | CONFIRMED | KRO |
 
