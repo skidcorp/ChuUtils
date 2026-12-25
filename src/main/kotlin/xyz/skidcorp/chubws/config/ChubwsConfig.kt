@@ -16,6 +16,7 @@ object ChubwsConfig : Config(
         "heightOverlay" to listOf("heightOverlayOpacity"),
         "blockNotify" to listOf("blockNumber", "blockNotifySound"),
         "autoplay" to listOf("autoplayDelay", "autoplayWhenEliminated"),
+        "teammateIndicator" to listOf("teammateIndicatorName", "teammateIndicatorDistance"),
         "teammateDeathSound" to listOf("teammateDeathSoundType"),
     )
 
@@ -84,6 +85,32 @@ object ChubwsConfig : Config(
         subcategory = SUBCATEGORY_DEATH_SOUND
     )
     var teammateDeathSoundType = 1
+
+    private const val SUBCATEGORY_TEAMMATE_INDICATOR = "Teammate Indicator"
+
+    @Switch(
+        title = "Teammate Indicator",
+        description = "Mark your teammates with an arrow above their head that you can also see through blocks. Off in solo games.",
+        category = CATEGORY_TEAMMATES,
+        subcategory = SUBCATEGORY_TEAMMATE_INDICATOR
+    )
+    var teammateIndicator = true
+
+    @Switch(
+        title = "Indicator Name",
+        description = "Write the teammate's name above the arrow.",
+        category = CATEGORY_TEAMMATES,
+        subcategory = SUBCATEGORY_TEAMMATE_INDICATOR
+    )
+    var teammateIndicatorName = true
+
+    @Switch(
+        title = "Indicator Distance",
+        description = "Write how many blocks away the teammate is above the arrow.",
+        category = CATEGORY_TEAMMATES,
+        subcategory = SUBCATEGORY_TEAMMATE_INDICATOR
+    )
+    var teammateIndicatorDistance = true
 
     private const val SUBCATEGORY_TEAMMATE_HUD = "Teammate HUD"
 

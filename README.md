@@ -41,6 +41,7 @@ The menus are in the OneConfig mod list, each marked (ChuUtils): chubws, ChuStat
 | Resource display | Iron, gold, diamonds and emeralds in your inventory and Ender Chest | HUD |
 | Upgrades & traps | Team upgrades and traps bought this game | HUD |
 | Teammate HUD | Teammates' health and who is dead; `?` when the health is unknown | HUD |
+| Teammate indicator | An arrow with name and distance above each teammate, visible through blocks; off in solo | Teammates |
 | Teammate death sound | Plays the sound you choose when a teammate dies | Teammates |
 | Autoplay | Joins another game of the same mode (`/bw1` to `/bw4`) after a delay you set, when the match ends or your team is out; off by default | Autoplay |
 | Block notifier | Plays the sound you choose when your blocks run low, and again when the last one is gone | Location |

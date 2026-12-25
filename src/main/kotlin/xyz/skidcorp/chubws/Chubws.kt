@@ -39,6 +39,8 @@ class Chubws : ModInitializer {
 
         TeammateDeathNotifier.register()
 
+        TeammateIndicator.register()
+
         Autoplay.register()
 
         Debug.forceLog("${Constants.MOD_VERSION} Initialized!")

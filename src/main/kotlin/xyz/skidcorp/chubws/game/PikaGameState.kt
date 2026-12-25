@@ -44,6 +44,9 @@ object PikaGameState {
     val inLobby: Boolean get() = phase == MatchPhase.LOBBY
     val inGame: Boolean get() = phase == MatchPhase.PLAYING
 
+    /** False while the mode is unknown. */
+    val isSolo: Boolean get() = mode?.startsWith("solo", ignoreCase = true) == true
+
     val ownBedDestroyed: Boolean
         get() = inGame && ownTeam?.let { teams[it]?.bedAlive } == false
 }
