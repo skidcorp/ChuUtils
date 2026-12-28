@@ -1,6 +1,7 @@
 package dev.chustatsu;
 
 import org.polyfrost.oneconfig.api.config.v1.Config;
+import org.polyfrost.oneconfig.api.config.v1.Property;
 import org.polyfrost.oneconfig.api.config.v1.Tree;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Button;
 import org.polyfrost.oneconfig.api.config.v1.annotations.DraggableList;
@@ -11,8 +12,24 @@ import org.polyfrost.oneconfig.api.config.v1.annotations.Text;
 
 /** Settings of the TAB table. What it shares with the HUD is in {@link ChuStatsuConfig}. */
 public final class TabConfig extends Config {
+    /** Settings that the vanilla theme replaces with its own fixed look. */
+    private static final String[] MODERN_ONLY = {"tabLoadingSkeleton", "tabMatchOverview", "tabAlternatingRows",
+        "tabColumnDividers", "tabGlass"};
+
     @Switch(title = "TAB statistics", description = "Replace the player list with BedWars statistics", category = "General")
     public static boolean tabEnabled = true;
+
+    @Switch(title = "TAB animations", description = "Animate showing, hiding, resizing and player changes",
+        category = "General")
+    public static boolean tabAnimations = true;
+
+    @Dropdown(title = "TAB theme", description = "Modern is the ChuStatsu panel. Vanilla looks like Minecraft's own player list, with the server's footer and optionally its header",
+        options = {"Modern", "Vanilla"}, category = "General")
+    public static int tabTheme = 0;
+
+    @Switch(title = "Server header", description = "Vanilla theme: show the server's text above the player list",
+        category = "General")
+    public static boolean tabServerHeader = false;
 
     @Switch(title = "TAB lock", description = "Double-tap TAB to keep the table open, and double-tap again to close it",
         category = "General")
@@ -64,10 +81,6 @@ public final class TabConfig extends Config {
 
     @Switch(title = "Frosted glass blur", description = "Blur the scene behind TAB", category = "Appearance")
     public static boolean tabGlass = false;
-
-    @Slider(title = "TAB background opacity", min = 0, max = 100, step = 1,
-        category = "Appearance")
-    public static int tabBackgroundOpacity = 68;
 
     @Dropdown(title = "TAB show animation", options = {"None", "Slide", "Zoom", "Bounce", "Pop"},
         category = "Appearance")
@@ -139,8 +152,16 @@ public final class TabConfig extends Config {
 
     public TabConfig() {
         super("chustatsu-tab.json", "/assets/chustatsu/icon.png", "ChuStatsu TAB (ChuUtils)", Category.HUD);
+        for (String setting : new String[] {"ShowAnimation", "ShowDuration", "HideAnimation", "HideDuration",
+            "ResizeDuration", "EntryAnimation", "EntryDuration", "ExitAnimation", "ExitDuration"})
+            addDependency("tab" + setting, "tabAnimations");
         addDependency("tabLockWindowMs", "tabLock");
+        addDependency("tabServerHeader", "tabTheme", () -> vanilla() ? Property.Display.SHOWN : Property.Display.HIDDEN);
+        for (String modernOnly : MODERN_ONLY)
+            addDependency(modernOnly, "tabTheme", () -> vanilla() ? Property.Display.HIDDEN : Property.Display.SHOWN);
     }
+
+    static boolean vanilla() { return tabTheme == 1; }
 
     @Override
     protected Tree makeTree() {

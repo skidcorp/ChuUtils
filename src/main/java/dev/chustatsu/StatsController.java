@@ -2,6 +2,7 @@ package dev.chustatsu;
 
 import dev.chustatsu.TableRenderer.Frame;
 import dev.chustatsu.TableRenderer.Row;
+import dev.chustatsu.mixin.PlayerTabOverlayAccessor;
 import dev.chustatsu.stats.PikaStatsClient;
 import dev.chustatsu.stats.StatsView;
 import java.io.IOException;
@@ -24,6 +25,7 @@ import net.minecraft.network.play.server.S38PacketPlayerListItem;
 import net.minecraft.network.play.server.S3EPacketTeams;
 import net.minecraft.network.play.server.S47PacketPlayerListHeaderFooter;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 import org.polyfrost.oneconfig.api.event.v1.events.ChatEvent;
 import org.polyfrost.oneconfig.api.hud.v1.HudManager;
 import org.polyfrost.oneconfig.api.hud.v1.Section;
@@ -271,9 +273,19 @@ public final class StatsController {
         }
         int limit = Math.min(TabConfig.tabMaxPlayers, players.size());
         Frame frame = tabTable.measure(mc, style, players.subList(0, limit), limit,
-            visibleColumns(mc, true), TabConfig.tabShowHeader && apiAllowed(mc));
+            visibleColumns(mc, true), TabConfig.tabShowHeader && apiAllowed(mc),
+            style.vanilla() && TabConfig.tabServerHeader ? serverLines(mc, true) : List.of(), style.vanilla() ? serverLines(mc, false) : List.of());
         drawTab(mc, tabTable, style, frame, show, progress,
-            TabConfig.tabMatchOverview && sidebar.inGame() ? matchOverview : null);
+            // The vanilla theme shows these counters in the server's own header or footer.
+            !style.vanilla() && TabConfig.tabMatchOverview && sidebar.inGame() ? matchOverview : null);
+    }
+
+    /** The server's player-list header or footer, wrapped like Minecraft does. */
+    private static List<String> serverLines(Minecraft mc, boolean header) {
+        PlayerTabOverlayAccessor overlay = (PlayerTabOverlayAccessor) mc.ingameGUI.getTabList();
+        IChatComponent text = header ? overlay.chustatsu$header() : overlay.chustatsu$footer();
+        return text == null ? List.of() : mc.fontRendererObj.listFormattedStringToWidth(text.getFormattedText(),
+            Math.max(1, new ScaledResolution(mc).getScaledWidth() - 50));
     }
 
     private void drawTab(Minecraft mc, TableRenderer table, TableStyle style, Frame frame,

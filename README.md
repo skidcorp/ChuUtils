@@ -25,6 +25,7 @@ The menus are in the OneConfig mod list, each marked (ChuUtils): chubws, ChuStat
 ## ChuStatsu
 
 - Statistics tables in TAB and a movable HUD, with configurable columns, sorting, fonts, backgrounds and animations, plus one statistic on nametags.
+- Switch **TAB theme** in ChuStatsu TAB between Modern and Vanilla. Vanilla looks like Minecraft's own player list, with the server's footer below the statistics. Turn on **Server header** to show the server's text above them too.
 - Double-tap TAB to lock the TAB table open, and double-tap again to close it. Turn this off or change the speed in ChuStatsu TAB.
 - `/stats <player>` looks up a player.
 - `/chustats reload` loads all statistics from the API again.
@@ -58,7 +59,7 @@ The menus are in the OneConfig mod list, each marked (ChuUtils): chubws, ChuStat
 PikaNetwork has no public mod API, so chubws reads what the server sends to every client. What is detected, how, and what could not be confirmed is in [docs/PIKA_PROTOCOL.md](docs/PIKA_PROTOCOL.md).
 
 - The server doesn't publish the build limit. Set **Build Limit Y** under Restylers to use the height overlay and the Height Limit HUD.
-- A teammate's health is only known while the server sends it, otherwise the HUD shows `?`.
+- Teammates' health comes from the tab list or the number below their name, because the anticheat sends false health for the players themselves. The HUD shows `?` while the server sends neither.
 - Ender Chest amounts are from the last time you opened the chest or quick deposited into it.
 - Whether the shop accepts a middle click as a purchase is not confirmed. If clicks stop buying, turn off **Use Middle Click in Shop**.
 - Bed colors are worked out from the shopkeepers, wool and players near each bed. A bed that can't be told apart keeps the vanilla look.
@@ -85,7 +86,7 @@ git push origin v1.2.3
 
 ## Credits
 
-ChuStatsu is by [liwwyy](https://github.com/liwwyy/ChuStatsu).
+ChuStatsu is by [liwwyy](https://github.com/liwwyy/ChuStatsu). Its Vanilla TAB theme is adapted from [Stattings](https://github.com/liwwyy/stattings) (GPL-3.0), a fork of Mellow.
 
 chubws is built on [HyBedWars](https://github.com/TomekoYT/HyBedWars) by [Tomeko](https://github.com/TomekoYT) and its contributors:
 

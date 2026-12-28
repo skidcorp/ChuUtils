@@ -20,6 +20,9 @@ public final class ColumnLayoutTest {
         assertEquals("LV", ColumnLayout.header("Level"));
         assertEquals("HWS", ColumnLayout.header("Winstreak"));
         assertEquals("§c❤", ColumnLayout.header("HP"));
+        assertEquals("§lName", ColumnLayout.vanillaHeader("Dynamic name box"));
+        assertEquals("§lFKDR", ColumnLayout.vanillaHeader("FKDR"));
+        assertEquals("", ColumnLayout.vanillaHeader("Head"));
         assertEquals("§5NICKED", ColumnLayout.status(StatsView.error("someone",
             StatsView.Status.NICKED, "Nicked")));
         assertEquals("§cAPI DISABLED", ColumnLayout.status(StatsView.error("someone",

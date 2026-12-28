@@ -14,6 +14,10 @@ public final class HudConfig extends Config {
     @Switch(title = "HUD", description = "Show BedWars statistics in the HUD", category = "General")
     public static boolean hudEnabled = true;
 
+    @Switch(title = "HUD animations", description = "Animate showing, hiding, resizing and player changes",
+        category = "General")
+    public static boolean hudAnimations = true;
+
     @Switch(title = "HUD always show", category = "Appearance")
     public static boolean hudAlwaysShow = false;
 
@@ -47,10 +51,6 @@ public final class HudConfig extends Config {
 
     @Switch(title = "Frosted glass blur", description = "Blur the scene behind the HUD", category = "Appearance")
     public static boolean hudGlass = false;
-
-    @Slider(title = "HUD background opacity", min = 0, max = 100, step = 1,
-        category = "Appearance")
-    public static int hudBackgroundOpacity = 68;
 
     @Dropdown(title = "HUD show animation", options = {"None", "Slide", "Zoom", "Bounce", "Pop"},
         category = "Appearance")
@@ -128,6 +128,9 @@ public final class HudConfig extends Config {
 
     public HudConfig() {
         super("chustatsu-hud.json", "/assets/chustatsu/icon.png", "ChuStatsu HUD (ChuUtils)", Category.HUD);
+        for (String setting : new String[] {"ShowAnimation", "ShowDuration", "HideAnimation", "HideDuration",
+            "ResizeDuration", "EntryAnimation", "EntryDuration", "ExitAnimation", "ExitDuration"})
+            addDependency("hud" + setting, "hudAnimations");
     }
 
     @Override

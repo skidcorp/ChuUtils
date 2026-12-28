@@ -22,6 +22,12 @@ final class TableRenderer {
     /** Large player lists use tighter rows so that they still fit on screen. */
     private static final int COMPACT_ROW_HEIGHT = 11;
     private static final int COMPACT_ROWS = 24;
+    /** The vanilla theme follows the tab overlay of Stattings; its rows end with a one pixel gap. */
+    private static final int VANILLA_ROW_HEIGHT = 12;
+    private static final int VANILLA_COMPACT_ROW_HEIGHT = 9;
+    private static final int VANILLA_COMPACT_ROWS = 16;
+    private static final int VANILLA_LINE_HEIGHT = 9;
+    private static final int VANILLA_ROW = 0x20FFFFFF;
     private static final int HEAD_WIDTH = 18;
     private static final int BADGE_WIDTH = 12;
     private static final int NAME_INSET = 5;
@@ -35,13 +41,18 @@ final class TableRenderer {
     /** {@code info} is null for HUD rows, which look up their head when drawn and never show a badge. */
     record Row(String name, StatsView stats, int ping, NetworkPlayerInfo info) {}
 
-    /** Measured table. The panel follows the table's size with a resize animation. */
+    /**
+     * Measured table. The panel follows the table's size with a resize animation. The lines above and below the
+     * table are the server's header and footer, which can make the panel's content wider than the table.
+     */
     record Frame(List<String> columns, int[] widths, List<Row> rows, List<TableLayoutMotion.Display<Row>> displayRows,
-                 int tableWidth, int panelWidth, int panelHeight, int rowHeight, boolean header, boolean title, long now) {
+                 int tableWidth, int panelWidth, int panelHeight, int rowHeight, boolean header, boolean title, long now,
+                 int contentWidth, List<String> above, List<String> below) {
         int topRows() { return headerRows(header, title); }
         int tableHeight() { return rowHeight * (rows.size() + topRows()); }
         /** Vertically centers capital letters and heads within a row. */
-        int textY() { return (rowHeight - 7) / 2; }
+        int textY() { return (rowHeight - (rowHeight == VANILLA_COMPACT_ROW_HEIGHT ? 1 : 0) - 7) / 2; }
+        int contentHeight() { return linesHeight(above) + tableHeight() + linesHeight(below); }
     }
 
     /** Column names take one row, and the title above them another. */
@@ -68,15 +79,24 @@ final class TableRenderer {
     void clearRows() { layout.clear(); }
 
     float progress(TableStyle style, boolean show) {
-        if (ChuStatsuConfig.lowPerformanceMode || animation(style, show) == 0) {
+        if (!style.animated() || animation(style, show) == 0) {
             visibility.snap(show);
             return show ? 1f : 0f;
         }
         return visibility.progress(show, now(), style.showDuration(), style.hideDuration());
     }
 
-    /** Column widths fit every given row, although only the first {@code limit} are drawn. */
+    private static int linesHeight(List<String> lines) {
+        return lines.isEmpty() ? 0 : lines.size() * VANILLA_LINE_HEIGHT + 1;
+    }
+
     Frame measure(Minecraft mc, TableStyle style, List<Row> rows, int limit, List<String> columns, boolean header) {
+        return measure(mc, style, rows, limit, columns, header, List.of(), List.of());
+    }
+
+    /** Column widths fit every given row, although only the first {@code limit} are drawn. */
+    Frame measure(Minecraft mc, TableStyle style, List<Row> rows, int limit, List<String> columns, boolean header,
+                  List<String> above, List<String> below) {
         FontText.use(style.face());
         Map<String, String> names = new HashMap<>();
         for (Row row : rows) names.put(row.name, displayName.apply(row.name));
@@ -87,7 +107,7 @@ final class TableRenderer {
                 widths[c] = HEAD_WIDTH;
                 continue;
             }
-            widths[c] = FontText.width(ColumnLayout.header(column)) + columnPadding();
+            widths[c] = FontText.width(header(style, column)) + columnPadding();
             for (Row row : rows) {
                 if (ColumnLayout.status(row.stats) != null && !ColumnLayout.isName(column)
                     && !(column.equals("Level") && row.stats.level() != null)) continue;
@@ -106,18 +126,26 @@ final class TableRenderer {
         for (Row row : rows) ensureStatusWidth(columns, widths, row.stats);
         int tableWidth = 0;
         for (int width : widths) tableWidth += width;
-        if (header && tab) tableWidth = Math.max(tableWidth, FontText.width(title()) + 2 * style.insetX());
+        boolean title = tab && !style.vanilla();
+        if (header && title) tableWidth = Math.max(tableWidth, FontText.width(title()) + 2 * style.insetX());
 
         List<Row> shown = rows.subList(0, Math.min(limit, rows.size()));
-        int rowHeight = shown.size() > COMPACT_ROWS ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
+        int rowHeight = style.vanilla()
+            ? shown.size() > VANILLA_COMPACT_ROWS ? VANILLA_COMPACT_ROW_HEIGHT : VANILLA_ROW_HEIGHT
+            : shown.size() > COMPACT_ROWS ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
+        int contentWidth = tableWidth;
+        for (String line : above) contentWidth = Math.max(contentWidth, FontText.width(line));
+        for (String line : below) contentWidth = Math.max(contentWidth, FontText.width(line));
         long now = now();
         int resize = style.resizeDuration();
         List<TableLayoutMotion.Display<Row>> displayRows = layout.update(shown, Row::name, now,
-            style.exitDuration(), resize, !ChuStatsuConfig.lowPerformanceMode, style.exitAnimation() != 0);
-        layout.size(tableWidth, rowHeight * (shown.size() + headerRows(header, tab)), now, resize);
+            style.exitDuration(), resize, style.animated(), style.exitAnimation() != 0);
+        layout.size(contentWidth, rowHeight * (shown.size() + headerRows(header, title))
+            + linesHeight(above) + linesHeight(below), now, resize);
         return new Frame(columns, widths, shown, displayRows, tableWidth,
             Math.max(1, Math.round(layout.width(now, resize))),
-            Math.max(1, Math.round(layout.height(now, resize))), rowHeight, header, tab, now);
+            Math.max(1, Math.round(layout.height(now, resize))), rowHeight, header, title, now,
+            contentWidth, above, below);
     }
 
     /** Draws with the first cell at {@code x, y}. The optional overview sits below the panel. */
@@ -131,15 +159,20 @@ final class TableRenderer {
         GL11.glTranslatef(left, top, 0);
         GL11.glScalef(scale, scale, 1f);
         GL11.glTranslatef(-left, -top, 0);
-        applyMotion(TableMotion.pose(animation(style, show), progress), x, y, frame.tableWidth, frame.tableHeight());
-        PanelStyle.panel(left, top, left + outerWidth, top + outerHeight, style.opacity(), style.glass());
+        applyMotion(TableMotion.pose(animation(style, show), progress), x, y, frame.contentWidth, frame.contentHeight());
+        if (style.vanilla()) PanelStyle.rounded(left, top, left + outerWidth, top + outerHeight, 0, PanelStyle.alpha(style.opacity()));
+        else PanelStyle.panel(left, top, left + outerWidth, top + outerHeight, style.opacity(), style.glass());
         BackgroundImages.draw(tab, left, top, outerWidth, outerHeight);
         // Scissoring cannot follow the show and hide poses, so clip only a settled table.
         boolean clipped = progress >= .999f;
         if (clipped) beginClip(mc, window, left, top, outerWidth, outerHeight, scale);
-        if (frame.header) drawHeader(frame, x, y);
-        for (int i = 0; i < frame.displayRows.size(); i++) drawRow(mc, style, frame, i, x, y);
-        if (style.columnDividers()) drawDividers(frame, x, y);
+        int tableX = x + (frame.contentWidth - frame.tableWidth) / 2;
+        int tableY = y + linesHeight(frame.above);
+        drawLines(frame.above, x, y, frame.contentWidth);
+        if (frame.header) drawHeader(style, frame, tableX, tableY);
+        for (int i = 0; i < frame.displayRows.size(); i++) drawRow(mc, style, frame, i, tableX, tableY);
+        if (style.columnDividers()) drawDividers(frame, tableX, tableY);
+        drawLines(frame.below, x, tableY + frame.tableHeight() + 1, frame.contentWidth);
         if (clipped) GL11.glPopAttrib();
         if (overview != null) {
             int width = FontText.width(overview);
@@ -151,7 +184,18 @@ final class TableRenderer {
         GL11.glPopMatrix();
     }
 
-    private static void drawHeader(Frame frame, int x, int y) {
+    private static void drawLines(List<String> lines, int x, int y, int width) {
+        for (int i = 0; i < lines.size(); i++)
+            FontText.draw(lines.get(i), x + (width - FontText.width(lines.get(i))) / 2, y + i * VANILLA_LINE_HEIGHT);
+    }
+
+    private static String header(TableStyle style, String column) {
+        return style.vanilla() ? ColumnLayout.vanillaHeader(column) : ColumnLayout.header(column);
+    }
+
+    private static void drawHeader(TableStyle style, Frame frame, int x, int y) {
+        if (style.vanilla())
+            PanelStyle.rounded(x, y, x + frame.tableWidth, y + frame.rowHeight - 1, 0, VANILLA_ROW);
         if (frame.title) {
             String title = title();
             float at = x + (frame.panelWidth - FontText.width(title)) / 2f;
@@ -163,10 +207,10 @@ final class TableRenderer {
         for (int c = 0; c < frame.columns.size(); c++) {
             String column = frame.columns.get(c);
             if (!column.equals("Head")) {
-                String header = ColumnLayout.header(column);
+                String header = header(style, column);
                 // The HP heart brings its own color, which the accent would tint.
                 FontText.drawColored(header, textX(column, header, cellX, frame.widths[c]),
-                    columnsY, header.startsWith("§") ? 0xFFFFFF : HEADER_COLOR);
+                    columnsY, style.vanilla() || header.startsWith("§") ? 0xFFFFFF : HEADER_COLOR);
             }
             cellX += frame.widths[c];
         }
@@ -177,6 +221,8 @@ final class TableRenderer {
         Row row = animated.value();
         int cellX = x + rowOffsetX(style, animated, frame.now);
         int rowY = y + frame.rowHeight * (index + frame.topRows()) + rowOffsetY(style, frame, animated);
+        if (style.vanilla())
+            PanelStyle.rounded(cellX, rowY, cellX + frame.tableWidth, rowY + frame.rowHeight - 1, 0, VANILLA_ROW);
         if (style.alternatingRows() && (index & 1) == 1)
             PanelStyle.rounded(cellX, rowY, cellX + frame.tableWidth, rowY + frame.rowHeight, 0, ROW_STRIPE);
         String status = ColumnLayout.status(row.stats);
@@ -362,14 +408,14 @@ final class TableRenderer {
     }
 
     private int rowOffsetX(TableStyle style, TableLayoutMotion.Display<Row> row, long now) {
-        if (ChuStatsuConfig.lowPerformanceMode) return 0;
+        if (!style.animated()) return 0;
         int mode = row.leaving() ? style.exitAnimation() : style.entryAnimation();
         float amount = travel(style, row, now);
         return Math.round(mode == 1 ? -amount : mode == 2 ? amount : 0);
     }
 
     private int rowOffsetY(TableStyle style, Frame frame, TableLayoutMotion.Display<Row> row) {
-        if (ChuStatsuConfig.lowPerformanceMode) return 0;
+        if (!style.animated()) return 0;
         int mode = row.leaving() ? style.exitAnimation() : style.entryAnimation();
         float offset = mode == 3 ? travel(style, row, frame.now) : 0f;
         if (!row.leaving()) offset += frame.rowHeight * layout.move(row.key(), frame.now, style.resizeDuration());

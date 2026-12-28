@@ -60,8 +60,12 @@ final class PanelStyle {
     static void panel(int left, int top, int right, int bottom, int opacity, boolean glass) {
         if (right <= left || bottom <= top) return;
         if (glass && !ChuStatsuConfig.lowPerformanceMode && blur(left, top, right, bottom, opacity)) return;
-        int alpha = clamp(opacity) * 255 / 100;
-        rounded(left, top, right, bottom, 6, (alpha << 24) | 0x141414);
+        rounded(left, top, right, bottom, 6, alpha(opacity) | 0x141414);
+    }
+
+    /** Converts a percentage to the alpha bits of an ARGB color. */
+    static int alpha(int opacity) {
+        return Math.round(clamp(opacity) * 255 / 100f) << 24;
     }
 
     static void rounded(float left, float top, float right, float bottom, float radius, int argb) {

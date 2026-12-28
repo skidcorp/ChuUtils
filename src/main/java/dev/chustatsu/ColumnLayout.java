@@ -56,6 +56,19 @@ public final class ColumnLayout {
         };
     }
 
+    /** Bold, capitalized names for the vanilla theme. */
+    static String vanillaHeader(String column) {
+        return switch (column) {
+            case "Head" -> "";
+            case "Dynamic name box", "Static name box" -> "§lName";
+            case "Level" -> "§lLVL";
+            case "Winstreak" -> "§lHWS";
+            case "Final kills" -> "§lFinals";
+            case "HP" -> header(column);
+            default -> "§l" + column;
+        };
+    }
+
     public static boolean isName(String column) {
         return "Dynamic name box".equals(column) || "Static name box".equals(column);
     }

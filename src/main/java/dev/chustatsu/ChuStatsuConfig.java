@@ -68,6 +68,10 @@ public final class ChuStatsuConfig extends Config {
     @Switch(title = "Show HP only in game", category = "General")
     public static boolean hpOnlyInGame = true;
 
+    @Slider(title = "Background opacity", description = "Used by the HUD and by TAB in both themes. Minecraft's own player list uses 50",
+        min = 0, max = 100, step = 1, category = "General", subcategory = "Appearance")
+    public static int backgroundOpacity = 50;
+
     @Switch(title = "Text shadows", category = "General", subcategory = "Appearance")
     public static boolean textShadows = true;
 
