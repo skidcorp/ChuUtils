@@ -34,6 +34,8 @@ object PikaGameDetector {
     /** Beds are only known to be alive if we were here when the match started. */
     private var sawStart = false
 
+    private val memory = MatchMemory()
+
     fun register() {
         ClientTickEvents.START_CLIENT_TICK.register(::onTick)
         ClientReceiveMessageEvents.GAME.register(::onChat)
@@ -56,8 +58,16 @@ object PikaGameDetector {
         if (ticks == 0) poll(mc, current)
     }
 
-    /** The proxy gives us a new world on every server switch, and none after a disconnect. */
+    /** The proxy gives us a new world on every server switch, and none after a disconnect. Respawning can too. */
     private fun onWorldChange(mc: Minecraft) {
+        when (PikaGameState.phase) {
+            MatchPhase.PLAYING -> memory.save(MatchMemory.Match(
+                PikaGameState.ownTeam, PikaGameState.teams, PikaGameState.mode, PikaGameState.mapName,
+                destroyedBeds.toSet(), eliminated.toSet(), sawStart
+            ))
+            MatchPhase.ENDED -> memory.forget()
+            else -> {}
+        }
         PikaGameState.phase = MatchPhase.NONE
         PikaGameState.teams = emptyMap()
         PikaGameState.ownTeam = null
@@ -68,6 +78,7 @@ object PikaGameDetector {
         val address = if (world == null || mc.isSingleplayer) null else mc.currentServerData?.serverIP
         PikaGameState.onPika = address != null && PikaParser.isPikaHost(address)
         if (address == null) forgetQueue()
+        if (!PikaGameState.onPika) memory.forget()
     }
 
     private fun forgetQueue() {
@@ -89,14 +100,18 @@ object PikaGameDetector {
             .map { ScorePlayerTeam.formatPlayerName(scoreboard.getPlayersTeam(it.playerName), it.playerName) }
         val sidebar = PikaParser.parseSidebar(objective.displayName, lines)
         val previous = PikaGameState.phase
-        // The start message already told us, even if the sidebar has no team lines or is still the waiting room's
-        val phase = if (previous == MatchPhase.PLAYING && (sidebar.phase == null || sidebar.phase == MatchPhase.WAITING)) previous
+        // The start message already told us, even if the sidebar has no team lines or is still the waiting room's.
+        // Nor does another sidebar, e.g. while dead, end the match: leaving it always gives us a new world.
+        val phase = if (previous == MatchPhase.PLAYING && sidebar.phase != MatchPhase.LOBBY) previous
             else sidebar.phase ?: return
+        if (phase != MatchPhase.PLAYING) memory.elsewhere(phase)
 
         when (phase) {
             MatchPhase.NONE, MatchPhase.LOBBY -> forgetQueue()
             MatchPhase.WAITING -> if (previous == MatchPhase.ENDED) return
-            MatchPhase.PLAYING -> if (previous == MatchPhase.ENDED) return else startMatch(sawStart = previous == MatchPhase.WAITING)
+            MatchPhase.PLAYING -> if (previous == MatchPhase.ENDED) return else if (previous != phase) {
+                memory.resume(sidebar.mapName)?.let(::resumeMatch) ?: startMatch(sawStart = previous == MatchPhase.WAITING)
+            }
             MatchPhase.ENDED -> return
         }
         if (phase == MatchPhase.WAITING && previous != phase) {
@@ -141,6 +156,7 @@ object PikaGameDetector {
 
     private fun startMatch(sawStart: Boolean) {
         if (PikaGameState.phase == MatchPhase.PLAYING) return
+        memory.forget()
         this.sawStart = sawStart
         destroyedBeds.clear()
         eliminated.clear()
@@ -151,11 +167,28 @@ object PikaGameDetector {
         Debug.log("Match ${PikaGameState.matchId} started on ${PikaGameState.mapName}")
     }
 
+    /** Continues the match under the same id. Beds and teams lost since the world changed are kept. */
+    private fun resumeMatch(match: MatchMemory.Match) {
+        sawStart = match.sawStart
+        destroyedBeds += match.destroyedBeds
+        eliminated += match.eliminated
+        PikaGameState.teams = match.teams
+        PikaGameState.ownTeam = match.ownTeam
+        PikaGameState.mode = match.mode
+        PikaGameState.mapName = match.mapName
+        PikaGameState.phase = MatchPhase.PLAYING
+        Debug.log("Match ${PikaGameState.matchId} continues")
+    }
+
     private fun onChat(component: IChatComponent, fromActionBar: Boolean) {
         if (fromActionBar || !PikaGameState.onPika) return
         val message = PikaParser.parseChat(component.unformattedText) ?: return
         when (message) {
-            is PikaMessage.QueueSize -> queueSize = message.maxPlayers
+            is PikaMessage.QueueSize -> {
+                queueSize = message.maxPlayers
+                // Only waiting rooms announce who joins
+                if (PikaGameState.phase != MatchPhase.PLAYING) memory.forget()
+            }
             is PikaMessage.MatchStart -> startMatch(sawStart = true)
             is PikaMessage.MatchEnd -> if (PikaGameState.phase == MatchPhase.PLAYING) PikaGameState.phase = MatchPhase.ENDED
             is PikaMessage.BedDestroyed -> (message.team ?: PikaGameState.ownTeam)?.let { team ->

@@ -3,6 +3,9 @@ package xyz.skidcorp.chubws.features.teammates
 import net.minecraft.client.Minecraft
 import net.minecraft.client.network.NetworkPlayerInfo
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.scoreboard.IScoreObjectiveCriteria
+import net.minecraft.scoreboard.ScoreObjective
+import net.minecraft.scoreboard.Scoreboard
 import net.minecraft.util.ResourceLocation
 import xyz.skidcorp.chubws.detector.PikaGameDetector
 import xyz.skidcorp.chubws.game.PikaGameState
@@ -19,6 +22,10 @@ typealias SkinId = ResourceLocation
  * Teammates are the tab list players [PikaGameDetector] puts on our team.
  */
 object Teammates {
+    private const val MAX_HEALTH = 20f
+    private const val TAB_SLOT = 0
+    private const val BELOW_NAME_SLOT = 2
+
     class Teammate(
         /** Name with the team's color code in front. */
         val displayName: String,
@@ -99,9 +106,10 @@ object Teammates {
                 val distSq = player.getDistanceSqToEntity(me)
                 if (distSq > rangeSq) continue
 
+                val health = healthOf(player, name, me)
                 val teammate =
-                    if (isDead(player)) Teammate(displayName, 0f, player.maxHealth, true, skin)
-                    else Teammate(displayName, player.health + player.absorptionAmount, player.maxHealth, skin = skin)
+                    if (isDead(player, health)) Teammate(displayName, 0f, MAX_HEALTH, true, skin)
+                    else Teammate(displayName, health ?: -1f, MAX_HEALTH, skin = skin)
 
                 if (!teammate.dead || includeDead) {
                     distances[teammate] = distSq
@@ -115,15 +123,12 @@ object Teammates {
                 continue
             }
 
-            when {
-                // Death animation, before the server switches them to spectator.
-                player != null && isDead(player) ->
-                    if (includeDead) result.add(Teammate(displayName, 0f, player.maxHealth, true, skin))
-
-                player != null -> result.add(Teammate(displayName, player.health + player.absorptionAmount, player.maxHealth, skin = skin))
-
-                // Out of render distance, fall back to the health in the tab list, if the server shows it.
-                else -> result.add(Teammate(displayName, tabListHealth(name) ?: -1f, 20f, skin = skin))
+            val health = healthOf(player, name, me)
+            // Death animation, before the server switches them to spectator.
+            if (player != null && isDead(player, health)) {
+                if (includeDead) result.add(Teammate(displayName, 0f, MAX_HEALTH, true, skin))
+            } else {
+                result.add(Teammate(displayName, health ?: -1f, MAX_HEALTH, skin = skin))
             }
         }
 
@@ -150,13 +155,33 @@ object Teammates {
     private fun skinOf(info: TabEntry): SkinId =
         info.locationSkin
 
-    private fun isDead(player: PlayerEntity): Boolean =
-        player.isDead || player.health <= 0
+    /**
+     * The anticheat sends false health for other players' entities, so theirs only comes from the scoreboard.
+     * Our own is always real. Null if unknown.
+     */
+    private fun healthOf(player: PlayerEntity?, name: String, me: PlayerEntity): Float? =
+        if (player === me) me.health + me.absorptionAmount
+        else Minecraft.getMinecraft().theWorld?.scoreboard?.let { scoreboardHealth(it, name) }
 
-    private fun tabListHealth(name: String): Float? {
-        val scoreboard = Minecraft.getMinecraft().theWorld?.scoreboard ?: return null
-        val objective = scoreboard.getObjectiveInDisplaySlot(0) ?: return null
+    /** [health] wins over the entity's own health, which may be false. */
+    private fun isDead(player: PlayerEntity, health: Float?): Boolean =
+        player.isDead || (player.health <= 0 && (health == null || health <= 0))
+
+    /** Reads the health shown in the tab list, or else the one below the name tag. */
+    internal fun scoreboardHealth(scoreboard: Scoreboard, name: String): Float? {
         // getObjectivesForEntity doesn't create an empty score like getValueFromObjective would.
-        return scoreboard.getObjectivesForEntity(name)[objective]?.scorePoints?.toFloat()
+        val scores = scoreboard.getObjectivesForEntity(name)
+        val tab = scoreboard.getObjectiveInDisplaySlot(TAB_SLOT)
+        val belowName = scoreboard.getObjectiveInDisplaySlot(BELOW_NAME_SLOT)?.takeIf(::showsHealth)
+        return listOfNotNull(tab, belowName).firstNotNullOfOrNull { objective ->
+            // A score stays 0 until the server first reports the player's health, so 0 means unknown.
+            scores[objective]?.scorePoints?.takeIf { it > 0 }?.toFloat()
+        }
+    }
+
+    private fun showsHealth(objective: ScoreObjective): Boolean {
+        val label = objective.displayName.removeFormatting().lowercase()
+        return objective.renderType == IScoreObjectiveCriteria.EnumRenderType.HEARTS ||
+            listOf("health", "hp", "heart", "❤", "♥").any { it in label }
     }
 }

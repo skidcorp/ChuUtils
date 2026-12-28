@@ -53,7 +53,8 @@ A number without a bed marker says nothing about the bed. The bed is then taken 
 | Eliminated players stay on the server as spectators | CONFIRMED | KRO |
 | Color code before the player's name, used when the registered name doesn't help | UNVERIFIED | |
 | Dead players waiting to respawn are spectators or leave the tab list | UNVERIFIED | |
-| Health of far away players in the tab list | UNVERIFIED | |
+| Health of other players in the tab list or below their name | UNVERIFIED | |
+| The health of other players' entities is false (anticheat) | Reported by a player | |
 
 ## Modes
 
